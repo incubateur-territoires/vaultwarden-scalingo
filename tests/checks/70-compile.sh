@@ -30,7 +30,8 @@ compile_package() {
 # scripts and a VERSIONS that pins TAG and PIN (an empty TAG or PIN leaves that
 # key empty; the word "omit" drops the key). The cache is WORK/cache and
 # survives between runs. A non-empty COMPILE_NO_REPOSITORY also drops
-# RELEASE_REPOSITORY. Sets COMPILE_RC, COMPILE_OUT, COMPILE_ERR, COMPILE_BUILD.
+# RELEASE_REPOSITORY. A non-empty COMPILE_EXTRA_ENV (NAME=value) is added to
+# the build environment. Sets COMPILE_RC, COMPILE_OUT, COMPILE_ERR, COMPILE_BUILD.
 compile_run() {
   local label="$1" work="$2" tag="$3" pin="$4" url="$5" stack="${6:-}"
   local build="$work/build-$label" envs=() drop='^RELEASE_TAG=\|^RELEASE_ASSET_SHA256='
@@ -43,6 +44,7 @@ compile_run() {
   [ "$pin" = omit ] || echo "RELEASE_ASSET_SHA256=$pin" >> "$build/VERSIONS"
   [ -z "$url" ] || envs[0]="VAULTWARDEN_RELEASE_URL=$url"
   [ -z "$stack" ] || envs[${#envs[@]}]="STACK=$stack"
+  [ -z "${COMPILE_EXTRA_ENV:-}" ] || envs[${#envs[@]}]="$COMPILE_EXTRA_ENV"
   env -i PATH="${COMPILE_PATH:-$PATH}" ${envs[@]+"${envs[@]}"} \
     bin/compile "$build" "$work/cache" "$work/env" > "$work/run.out" 2> "$work/run.err"
   COMPILE_RC=$?
@@ -187,6 +189,19 @@ exit 127'
   case "$COMPILE_ERR" in
     *"loader: libssl.so.3: cannot open shared object file"*) ;;
     *) problem scripts/compile.sh "a binary that fails --version must have its stderr printed (got: $COMPILE_ERR)" ;;
+  esac
+  # The binary runs with an empty environment: what it prints on failure can
+  # never leak the app's variables (admin token, DATABASE_URL, S3 keys).
+  compile_package "$work/leaky" '#!/bin/sh
+env
+echo "loader: libssl.so.3: cannot open shared object file" >&2
+exit 127'
+  COMPILE_EXTRA_ENV=ADMIN_TOKEN=s3cr3t-admin-token
+  compile_run leaky "$work" "$COMPILE_TAG" "$COMPILE_PIN" "$COMPILE_URL" scalingo-24
+  COMPILE_EXTRA_ENV=
+  compile_expect_failure "a failing binary run with a secret in the build environment" "The Vaultwarden binary does not run on stack scalingo-24. Supported stacks: scalingo-24, scalingo-26."
+  case "$COMPILE_ERR" in
+    *s3cr3t-admin-token* | *ADMIN_TOKEN* | *STACK=*) problem scripts/compile.sh "the --version check must run with an empty environment (got: $COMPILE_ERR)" ;;
   esac
   rm -rf "$work/cache"
   compile_run broken-unknown "$work" "$COMPILE_TAG" "$COMPILE_PIN" "$COMPILE_URL"
