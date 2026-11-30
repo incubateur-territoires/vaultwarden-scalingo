@@ -95,7 +95,7 @@ It asks for the password you will type in `/admin` (upstream refuses a password 
 scalingo --app <app> env-set ADMIN_TOKEN='$argon2id$...'
 ```
 
-The quotes belong to the shell command: they are not part of the value. If you set the variable in the Scalingo dashboard instead, paste the hash without the quotes, because the dashboard stores quotes as part of the value, and Vaultwarden then takes the value for a plain token and refuses your password. Then restart the app, and check that `/admin` accepts your password.
+The quotes belong to the shell command: they are not part of the value. If you set the variable in the Scalingo dashboard instead, paste the hash without the quotes, because the dashboard stores quotes as part of the value, and Vaultwarden then takes the value for a plain token and refuses your password. Then restart the app, and check that `/admin` accepts your password; if it does not, set `ADMIN_TOKEN` back to a plain token and restart.
 
 If you saved settings in the admin page, `config.json` in the bucket holds an `admin_token` that overrides the environment variable: change the token there.
 
