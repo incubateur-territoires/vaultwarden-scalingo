@@ -45,6 +45,15 @@ AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-}"
 [ -n "$AWS_ACCESS_KEY_ID" ] || fail "AWS_ACCESS_KEY_ID is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
 [ -n "$AWS_SECRET_ACCESS_KEY" ] || fail "AWS_SECRET_ACCESS_KEY is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
 
+# The class lands in the storage URI: letters, digits and _ only, so the value
+# cannot add other URI options.
+S3_STORAGE_CLASS="${S3_STORAGE_CLASS:-STANDARD}"
+case "$S3_STORAGE_CLASS" in
+  *[!ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*)
+    fail "S3_STORAGE_CLASS must contain only uppercase letters, digits and _ (got: $S3_STORAGE_CLASS)."
+    ;;
+esac
+
 if [ "$problems" -gt 0 ]; then
   exit 1
 fi
@@ -56,11 +65,16 @@ if [ "$(printf '%s' "${S3_PATH_STYLE:-}" | tr '[:upper:]' '[:lower:]')" = "true"
   virtual_host_style=false
 fi
 
+# Vaultwarden 1.37.5 (src/storage.rs, lines 221-224) sets the storage class to
+# INTELLIGENT_TIERING unless the URI has default_storage_class. That class is
+# AWS-only and most S3-compatible providers refuse it (InvalidStorageClass), so
+# the URI always carries one: STANDARD unless S3_STORAGE_CLASS says otherwise.
+
 # Forced: what the platform and the storage design require.
 export DATABASE_URL
 export ROCKET_ADDRESS=0.0.0.0
 export ROCKET_PORT="${PORT:-8000}"
-export DATA_FOLDER="s3://$S3_BUCKET/vaultwarden?endpoint=$S3_ENDPOINT&region=$S3_REGION&enable_virtual_host_style=$virtual_host_style"
+export DATA_FOLDER="s3://$S3_BUCKET/vaultwarden?endpoint=$S3_ENDPOINT&region=$S3_REGION&enable_virtual_host_style=$virtual_host_style&default_storage_class=$S3_STORAGE_CLASS"
 
 # Defaults the operator may override. Temporary files and templates stay local.
 export DATABASE_MAX_CONNS="${DATABASE_MAX_CONNS:-5}"
