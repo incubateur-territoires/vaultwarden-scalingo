@@ -64,10 +64,12 @@ expect_problem "curl without --proto" check_curl_proto tests/fixtures/workflows/
 expect_no_problem check_curl_proto tests/fixtures/workflows/curl-proto.yml
 # One fixture per command position: after if, if !, then, sudo, xargs, a
 # VAR=value prefix (assign), sudo with a user (sudo-user), xargs with a
-# replace string (xargs-replace), or on a one-line `- run:`. The last two
-# below hold every form with the flag, and mentions of curl that are not
-# commands (a comment, a string, `command -v curl`).
-for form in oneline if if-not "then" sudo xargs assign sudo-user xargs-replace; do
+# replace string (xargs-replace), `command` without -v (command: only
+# `command -v curl` is a lookup, so the exception must not widen), or on a
+# one-line `- run:`. The two fixtures after the loop hold every form with the
+# flag, and mentions of curl that are not commands (a comment, a string,
+# `command -v curl`).
+for form in oneline if if-not "then" sudo xargs assign sudo-user xargs-replace command; do
   expect_problem "curl without --proto" check_curl_proto "tests/fixtures/workflows/curl-$form-no-proto.yml"
 done
 expect_no_problem check_curl_proto tests/fixtures/workflows/curl-oneline-proto.yml

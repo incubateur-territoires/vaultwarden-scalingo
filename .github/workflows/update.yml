@@ -69,7 +69,7 @@ jobs:
           elif [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -n 1)" != "$latest" ]; then
             echo "::notice::VERSIONS has $current, which is newer than the latest release $latest: nothing to do."
           elif [ -n "$open_prs" ]; then
-            echo "::notice::A Vaultwarden bump is still open: $open_prs. Merge or close it, then $latest is proposed."
+            echo "::notice::A Vaultwarden bump is still open: $open_prs. Merge or close it first."
           elif gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" > /dev/null 2>&1; then
             # No pull request from it is open (checked above): it was closed without
             # merging, or the run that pushed it could not open one.
@@ -99,14 +99,18 @@ jobs:
         id: upstream
         if: steps.latest.outputs.update == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          # No GH_TOKEN: this step unpacks and hashes downloads, and the one API
+          # call it makes is public (unauthenticated: 60 an hour, one a week here).
           LATEST: ${{ steps.latest.outputs.latest }}
         run: |
           src="$RUNNER_TEMP/vaultwarden-$LATEST.tar.gz"
           curl --proto '=https' --fail --silent --show-error --location --retry 3 \
             --output "$src" "https://github.com/$UPSTREAM/archive/refs/tags/$LATEST.tar.gz"
           # refs/tags/: a branch with the same name as the tag would answer too.
-          read -r tag_commit tag_tree <<< "$(gh api "repos/$UPSTREAM/commits/refs/tags/$LATEST" --jq '[.sha, .commit.tree.sha] | join(" ")')"
+          curl --proto '=https' --fail --silent --show-error --location --retry 3 \
+            --header 'Accept: application/vnd.github+json' \
+            --output "$RUNNER_TEMP/tag-commit.json" "https://api.github.com/repos/$UPSTREAM/commits/refs/tags/$LATEST"
+          read -r tag_commit tag_tree <<< "$(jq -r '[.sha, .commit.tree.sha] | join(" ")' "$RUNNER_TEMP/tag-commit.json")"
           if [[ ! $tag_commit =~ ^[0-9a-f]{40}$ || ! $tag_tree =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::The API gave no commit for the tag $LATEST. Not updating."
             exit 1
