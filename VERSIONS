@@ -5,5 +5,5 @@ WEB_VAULT_VERSION=v2026.10.1
 WEB_VAULT_SHA256=354de9056c871e48db84975985e7d57c111ac6537bd4e4720488019e8638060f
 # Release of this repository that the Scalingo build installs. Pinned after the human publishes it.
 RELEASE_REPOSITORY=incubateur-territoires/vaultwarden-scalingo
-RELEASE_TAG=
-RELEASE_ASSET_SHA256=
+RELEASE_TAG=v0.1.0
+RELEASE_ASSET_SHA256=5520d062b48a8c751d468469ea26cc70ea9557720ee72c878149f1a07bbb279b
