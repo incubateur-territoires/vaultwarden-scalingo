@@ -230,6 +230,34 @@ start_clean
 start_ok "csp http" "http endpoint" S3_ENDPOINT=http://minio.internal:9000 "ALLOWED_CONNECT_SRC=https://a.example.com"
 start_eq "an http endpoint cannot be allowed (upstream refuses it): value untouched" "$(start_get ALLOWED_CONNECT_SRC)" "https://a.example.com"
 start_clean
+# opendal 0.59.5 (s3 backend.rs, build_endpoint + ENDPOINT_TEMPLATES) rewrites
+# https://s3.amazonaws.com to https://s3.<region>.amazonaws.com before adding
+# the bucket: the presigned URL, so the CSP origin, uses the regional host.
+for start_ep in https://s3.amazonaws.com https://s3.amazonaws.com/ https://s3.amazonaws.com:443 https://S3.AmazonAWS.com s3.amazonaws.com; do
+  start_ok "csp aws global $start_ep" "AWS global endpoint, virtual host style" "S3_ENDPOINT=$start_ep" S3_REGION=eu-west-3
+  start_eq "the AWS global endpoint must give the regional bucket origin ($start_ep)" "$(start_get ALLOWED_CONNECT_SRC)" "https://my-bucket.s3.eu-west-3.amazonaws.com"
+  start_clean
+  start_ok "csp aws global path $start_ep" "AWS global endpoint, path style" "S3_ENDPOINT=$start_ep" S3_REGION=eu-west-3 S3_PATH_STYLE=true
+  start_eq "the AWS global endpoint must give the regional origin in path style ($start_ep)" "$(start_get ALLOWED_CONNECT_SRC)" "https://s3.eu-west-3.amazonaws.com"
+  start_clean
+done
+unset start_ep
+start_ok "csp aws regional" "AWS regional endpoint" S3_ENDPOINT=https://s3.eu-west-3.amazonaws.com S3_REGION=eu-west-3
+start_eq "an AWS regional endpoint must be used as it is" "$(start_get ALLOWED_CONNECT_SRC)" "https://my-bucket.s3.eu-west-3.amazonaws.com"
+start_clean
+start_ok "csp aws other host" "another host under amazonaws.com" S3_ENDPOINT=https://s3.amazonaws.com.example.com S3_REGION=eu-west-3
+start_eq "only the exact global host is rewritten" "$(start_get ALLOWED_CONNECT_SRC)" "https://my-bucket.s3.amazonaws.com.example.com"
+start_clean
+# opendal treats an endpoint without a scheme as https.
+start_ok "csp schemeless" "endpoint without a scheme" S3_ENDPOINT=s3.fr-par.scw.cloud
+start_eq "an endpoint without a scheme must be allowed as https" "$(start_get ALLOWED_CONNECT_SRC)" "$START_VH"
+start_clean
+start_ok "csp schemeless path style" "endpoint without a scheme, path style" S3_ENDPOINT=s3.fr-par.scw.cloud S3_PATH_STYLE=true
+start_eq "an endpoint without a scheme must be allowed as https in path style" "$(start_get ALLOWED_CONNECT_SRC)" "https://s3.fr-par.scw.cloud"
+start_clean
+start_ok "csp schemeless aws" "AWS global endpoint without a scheme" S3_ENDPOINT=s3.amazonaws.com S3_REGION=eu-west-3 S3_PATH_STYLE=true
+start_eq "the AWS global host without a scheme must be rewritten too" "$(start_get ALLOWED_CONNECT_SRC)" "https://s3.eu-west-3.amazonaws.com"
+start_clean
 
 # --- endpoint guard: the region endpoint, never the bucket address
 start_ok "endpoint other host" "endpoint host not starting with the bucket" S3_ENDPOINT=https://s3.my-bucket.example.com
@@ -244,7 +272,8 @@ start_fail "bucket endpoint path style" "$(start_guard https://my-bucket.s3.fr-p
 start_fail "bucket endpoint with another problem" "${START_PFX}S3_REGION $START_S3_MSG
 $(start_guard https://my-bucket.s3.fr-par.scw.cloud)" S3_ENDPOINT=https://my-bucket.s3.fr-par.scw.cloud -S3_REGION
 unset start_ep
-unset START_GUARD START_VH
+unset -f start_guard
+unset START_VH
 
 # --- the secret rule rejects a script that prints a secret (stdout, stderr)
 expect_problem "must never print a secret" start_leak_selftest tests/fixtures/start/leaky/stdout.sh

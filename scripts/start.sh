@@ -46,8 +46,11 @@ AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-}"
 [ -n "$AWS_SECRET_ACCESS_KEY" ] || fail "AWS_SECRET_ACCESS_KEY is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
 
 # The endpoint is the region endpoint (https://s3.fr-par.scw.cloud), never the
-# bucket address: the bucket is added to it by Vaultwarden's S3 client, so a
-# bucket-prefixed host would be doubled (<bucket>.<bucket>.<host>).
+# bucket address. Vaultwarden's S3 client (opendal 0.59.5, s3 backend.rs,
+# build_endpoint) strips "//<bucket>." from the endpoint, so storage would work
+# with a bucket address; the guard is here for the CSP origin computed below,
+# which would become https://<bucket>.<bucket>.<host>. Do not drop the guard
+# because storage works without it.
 if [ -n "$S3_BUCKET" ] && [ -n "$S3_ENDPOINT" ]; then
   s3_authority="$(printf '%s' "$S3_ENDPOINT" | tr '[:upper:]' '[:lower:]')"
   s3_authority="${s3_authority#*://}"
@@ -88,15 +91,24 @@ fi
 # 1.37.5, src/api/core/sends.rs download_url -> presign_read), fetched by the
 # web vault from the browser, so its connect-src must allow that origin:
 # https://<bucket>.<endpoint host> in virtual host style, the endpoint origin
-# in path style. ALLOWED_CONNECT_SRC is a whitespace-separated list, each entry
-# an https:// URL (src/config.rs validation, src/util.rs CSP): the operator's
-# entries are kept and the origin is appended once. An http endpoint cannot be
-# allowed (Vaultwarden would refuse to start), so it is left alone. A config.json
+# in path style. The endpoint is read as opendal 0.59.5 reads it
+# (build_endpoint, ENDPOINT_TEMPLATES): without a scheme it is https, and
+# https://s3.amazonaws.com becomes https://s3.<region>.amazonaws.com, the host
+# of the presigned URL (the region is required above, so it is always known).
+# ALLOWED_CONNECT_SRC is a whitespace-separated list, each entry an https://
+# URL (src/config.rs validation, src/util.rs CSP): the operator's entries are
+# kept and the origin is appended once. An http endpoint cannot be allowed
+# (Vaultwarden would refuse to start), so it is left alone. A config.json
 # saved from the /admin page overrides this environment variable.
 case "$(printf '%s' "$S3_ENDPOINT" | tr '[:upper:]' '[:lower:]')" in
-  https://*)
+  http://*) ;;
+  *)
     s3_authority="${S3_ENDPOINT#*://}"
     s3_authority="${s3_authority%%/*}"
+    s3_rest="$(printf '%s' "${S3_ENDPOINT#*://}" | tr '[:upper:]' '[:lower:]')"
+    case "${s3_rest%/}" in
+      s3.amazonaws.com | s3.amazonaws.com:443) s3_authority="s3.$S3_REGION.amazonaws.com" ;;
+    esac
     if [ "$virtual_host_style" = true ]; then
       s3_origin="https://$S3_BUCKET.$s3_authority"
     else
