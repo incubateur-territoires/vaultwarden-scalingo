@@ -200,10 +200,19 @@ check_update_workflow() {
       next unless step.is_a?(Hash) && step["uses"].to_s.start_with?("actions/checkout@")
       puts "must not keep the token in .git/config (checkout needs persist-credentials: false)" unless (step["with"] || {})["persist-credentials"] == false
     end
-    # The step that unpacks the downloads makes only public API calls: no token for it.
-    jobs.flat_map { |j| j["steps"] || [] }.each do |step|
-      next unless step.is_a?(Hash) && step["run"].to_s.include?("scripts/upstream-web-vault.sh")
-      puts "the step #{step["name"].inspect} reads downloads and must not have the job token (GH_TOKEN) in its env" if (step["env"] || {}).key?("GH_TOKEN")
+    # The step that unpacks the downloads makes no API call: no token for it,
+    # from its own env, from the env of its job or from the env of the workflow
+    # (gh reads GH_TOKEN, then GITHUB_TOKEN).
+    env_of = lambda { |h| h.is_a?(Hash) && h["env"].is_a?(Hash) ? h["env"] : {} }
+    doc_env = env_of.call(doc)
+    jobs.each do |job|
+      job_env = env_of.call(job)
+      (job["steps"] || []).each do |step|
+        next unless step.is_a?(Hash) && step["run"].to_s.include?("scripts/upstream-web-vault.sh")
+        puts "the step #{step["name"].inspect} has no token and must not call the GitHub API (unauthenticated calls share the limit of the runner address): look it up in the step that has the token" if step["run"].to_s =~ /api\.github\.com|gh api/
+        names = (doc_env.keys + job_env.keys + env_of.call(step).keys) & %w[GH_TOKEN GITHUB_TOKEN]
+        puts "the step #{step["name"].inspect} reads downloads and must not have the job token (#{names.uniq.join(", ")}) in its env" unless names.empty?
+      end
     end
   ' "$file" 2>&1)"
   while IFS= read -r line; do
@@ -233,6 +242,10 @@ expect_problem "no concurrency group" check_update_workflow tests/fixtures/upstr
 expect_problem "persist-credentials: false" check_update_workflow tests/fixtures/upstream/update-persists-credentials.yml
 expect_problem "by a bare name" check_update_workflow tests/fixtures/upstream/update-bare-tag.yml
 expect_problem "must not have the job token" check_update_workflow tests/fixtures/upstream/update-token-in-download.yml
+expect_problem "must not call the GitHub API" check_update_workflow tests/fixtures/upstream/update-api-call-in-download.yml
+expect_problem "must not have the job token" check_update_workflow tests/fixtures/upstream/update-token-in-job-env.yml
+expect_problem "must not have the job token" check_update_workflow tests/fixtures/upstream/update-token-in-workflow-env.yml
+expect_problem "must not have the job token" check_update_workflow tests/fixtures/upstream/update-github-token-in-download.yml
 expect_problem "Merge or close it first" check_update_workflow tests/fixtures/upstream/update-notice-then.yml
 
 if [ -f .github/workflows/update.yml ]; then

@@ -1,0 +1,11 @@
+# Fixture: the dispatch is not the condition of an `if !`: it follows an unquoted ::error:: message on the same line.
+name: Release
+on:
+  release:
+    types: [published]
+jobs:
+  pin:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo ::error::checks-not-started-run-gh-workflow-run-ci.yml-by-hand; gh workflow run ci.yml --ref "$BRANCH"

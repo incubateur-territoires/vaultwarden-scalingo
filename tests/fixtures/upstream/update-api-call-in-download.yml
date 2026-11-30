@@ -1,0 +1,22 @@
+# Fixture: the step that unpacks what it downloads calls the GitHub API without a token (60 an hour for an address that runners share).
+name: Update
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Read upstream's checksums
+        run: |
+          curl --fail --output "$RUNNER_TEMP/tag-commit.json" "https://api.github.com/repos/o/r/commits/refs/tags/1.0"
+          scripts/upstream-web-vault.sh tree-of "$RUNNER_TEMP/src.tar.gz"

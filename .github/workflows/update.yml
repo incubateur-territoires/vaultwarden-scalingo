@@ -79,11 +79,26 @@ jobs:
           else
             update=true
           fi
+          commit=""
+          tree=""
+          if [ "$update" = true ]; then
+            # The commit that the API names for the tag, and its tree: the step
+            # that unpacks the source archive compares the archive to them. Asked
+            # here, where the token is: the step that unpacks has none (refs/tags/:
+            # a branch with the same name as the tag would answer too).
+            read -r commit tree <<< "$(gh api "repos/$UPSTREAM/commits/refs/tags/$latest" --jq '[.sha, .commit.tree.sha] | join(" ")')"
+            if [[ ! $commit =~ ^[0-9a-f]{40}$ || ! $tree =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::The API gave no commit for the tag $latest. Not updating."
+              exit 1
+            fi
+          fi
           {
             echo "update=$update"
             echo "current=$current"
             echo "latest=$latest"
             echo "branch=$branch"
+            echo "commit=$commit"
+            echo "tree=$tree"
           } >> "$GITHUB_OUTPUT"
 
       # Where each checksum comes from (the pull request says it too):
@@ -99,25 +114,20 @@ jobs:
         id: upstream
         if: steps.latest.outputs.update == 'true'
         env:
-          # No GH_TOKEN: this step unpacks and hashes downloads, and the one API
-          # call it makes is public (unauthenticated: 60 an hour, one a week here).
+          # No GH_TOKEN: this step unpacks and hashes downloads and makes no API
+          # call (an unauthenticated one counts against a limit that the runners
+          # share, and can fail with a 403). The tag's commit and tree come from
+          # the step above, which has the token.
           LATEST: ${{ steps.latest.outputs.latest }}
+          TAG_COMMIT: ${{ steps.latest.outputs.commit }}
+          TAG_TREE: ${{ steps.latest.outputs.tree }}
         run: |
           src="$RUNNER_TEMP/vaultwarden-$LATEST.tar.gz"
           curl --proto '=https' --fail --silent --show-error --location --retry 3 \
             --output "$src" "https://github.com/$UPSTREAM/archive/refs/tags/$LATEST.tar.gz"
-          # refs/tags/: a branch with the same name as the tag would answer too.
-          curl --proto '=https' --fail --silent --show-error --location --retry 3 \
-            --header 'Accept: application/vnd.github+json' \
-            --output "$RUNNER_TEMP/tag-commit.json" "https://api.github.com/repos/$UPSTREAM/commits/refs/tags/$LATEST"
-          read -r tag_commit tag_tree <<< "$(jq -r '[.sha, .commit.tree.sha] | join(" ")' "$RUNNER_TEMP/tag-commit.json")"
-          if [[ ! $tag_commit =~ ^[0-9a-f]{40}$ || ! $tag_tree =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::The API gave no commit for the tag $LATEST. Not updating."
-            exit 1
-          fi
           archive_tree="$(scripts/upstream-web-vault.sh tree-of "$src")"
-          if [ "$archive_tree" != "$tag_tree" ]; then
-            echo "::error::The files of the source archive of $LATEST (tree $archive_tree) are not the files of commit $tag_commit (tree $tag_tree), the one the API names for the tag. Not updating."
+          if [ "$archive_tree" != "$TAG_TREE" ]; then
+            echo "::error::The files of the source archive of $LATEST (tree $archive_tree) are not the files of commit $TAG_COMMIT (tree $TAG_TREE), the one the API names for the tag. Not updating."
             exit 1
           fi
           source_sha256="$(sha256sum "$src" | cut -d ' ' -f 1)"
@@ -135,8 +145,6 @@ jobs:
           echo "$web_vault_sha256  $RUNNER_TEMP/$web" | sha256sum --check -
           {
             echo "source_sha256=$source_sha256"
-            echo "commit=$tag_commit"
-            echo "tree=$tag_tree"
             echo "web_vault_version=$web_vault_version"
             echo "web_vault_sha256=$web_vault_sha256"
           } >> "$GITHUB_OUTPUT"
@@ -176,8 +184,8 @@ jobs:
           CURRENT: ${{ steps.latest.outputs.current }}
           LATEST: ${{ steps.latest.outputs.latest }}
           BRANCH: ${{ steps.latest.outputs.branch }}
-          COMMIT: ${{ steps.upstream.outputs.commit }}
-          TREE: ${{ steps.upstream.outputs.tree }}
+          COMMIT: ${{ steps.latest.outputs.commit }}
+          TREE: ${{ steps.latest.outputs.tree }}
           SOURCE_SHA256: ${{ steps.upstream.outputs.source_sha256 }}
           WEB_VAULT_VERSION: ${{ steps.upstream.outputs.web_vault_version }}
           WEB_VAULT_SHA256: ${{ steps.upstream.outputs.web_vault_sha256 }}
