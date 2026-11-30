@@ -254,23 +254,24 @@ If it fails: pgloader reports errors, not only warnings: restore the target back
 
 Upstream documents this conversion and calls it unsupported and not robustly tested. Back up first, and rehearse. ([Using the PostgreSQL Backend](https://github.com/dani-garcia/vaultwarden/wiki/Using-the-PostgreSQL-Backend), "Migrating from MySQL to PostgreSQL".) pgloader reads a running database, not a dump file, so the dump goes first into a throwaway local server, started with Docker ([MySQL image](https://github.com/docker-library/docs/blob/master/mysql/README.md), [MariaDB image](https://github.com/docker-library/docs/blob/master/mariadb/README.md), [`docker run`](https://docs.docker.com/reference/cli/docker/container/run/)).
 
-1. Start the local server, in the family of your source (point 1 of the message). The database is named `vaultwarden`, and the port is published on your machine only ([port publishing](https://docs.docker.com/engine/network/port-publishing/)). `<local port>` is `3306`, or another free port, for example `33306`, if a MySQL already runs on your workstation: use the same one in step 5. `<password>` is yours to choose, with letters and digits only: step 5 puts it in a URL.
+1. Start the local server, in the family of your source (point 1 of the message). The database is named `vaultwarden`, and the port is published on your machine only ([port publishing](https://docs.docker.com/engine/network/port-publishing/)). `<local port>` is `3306`, or another free port, for example `33306`, if a MySQL already runs on your workstation: use the same one in step 5. `<local password>` is yours to choose, with letters and digits only: step 5 puts it in a URL.
 
-   **MariaDB**: the image `mariadb:<version>` of the source's version, and the variables `MARIADB_ROOT_PASSWORD` and `MARIADB_DATABASE`. Tested with 10.11.
+   **MariaDB**: the image `mariadb:<version>` of the source's version, and the variables `MARIADB_ROOT_PASSWORD` and `MARIADB_DATABASE`. Tested with 10.4.34 and 10.11. Before 10.4.6 the image has no `mariadb` client (and a tag such as 10.4.5 does not know the `MARIADB_*` variables): for such a source, write `MYSQL_ROOT_PASSWORD` and `MYSQL_DATABASE` in the command below, and use the MySQL command of step 2 (tested with 10.3 and 10.4.5).
 
    ```
-   docker run --name vaultwarden-source-copy -e MARIADB_ROOT_PASSWORD=<password> -e MARIADB_DATABASE=vaultwarden -p 127.0.0.1:<local port>:3306 -d mariadb:<version>
+   docker run --name vaultwarden-source-copy -e MARIADB_ROOT_PASSWORD=<local password> -e MARIADB_DATABASE=vaultwarden -p 127.0.0.1:<local port>:3306 -d mariadb:<version>
    ```
 
    **MySQL**: the local server must log in with the `mysql_native_password` plugin. pgloader 3.x cannot use `caching_sha2_password`, the default of MySQL 8.0.4 and later: it stops with `QMYND:MYSQL-UNSUPPORTED-AUTHENTICATION` ([pgloader issue 782](https://github.com/dimitri/pgloader/issues/782), and tested on `mysql:8.4` with pgloader 3.6.7). Options written after the image name go to the server ([MySQL image](https://github.com/docker-library/docs/blob/master/mysql/README.md), "Configuration without a `cnf` file"). Take `<image>` and `<options>` from the line of your source's version:
 
-   - MySQL 8.0: `<image>` is `mysql:8.0` and `<options>` is `--default-authentication-plugin=mysql_native_password` ([`default_authentication_plugin`](https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html#sysvar_default_authentication_plugin)). The options of 8.4 below make an 8.0 server refuse to start, and `--authentication-policy` alone leaves pgloader unable to log in.
+   - MySQL 8.0, and 8.1 to 8.3: `<image>` is `mysql:<version>` (for example `mysql:8.0`) and `<options>` is `--default-authentication-plugin=mysql_native_password` ([`default_authentication_plugin`](https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html#sysvar_default_authentication_plugin)); tested on 8.0, 8.1, 8.2 and 8.3. The options of 8.4 below do not do for these: an 8.0 or 8.1 server refuses to start with them (`unknown variable`), and an 8.2 or 8.3 server starts but pgloader cannot log in. `--authentication-policy` alone leaves pgloader unable to log in as well.
    - MySQL 8.4: `<image>` is `mysql:8.4` and `<options>` is `--mysql-native-password=ON --authentication-policy=mysql_native_password`. The plugin is disabled by default in 8.4 ([native pluggable authentication](https://dev.mysql.com/doc/refman/8.4/en/native-pluggable-authentication.html)), and the second option makes it the plugin of new accounts, root included ([`authentication_policy`](https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html#sysvar_authentication_policy)).
    - MySQL 9.x: the plugin was removed in MySQL 9.0.0 (same page of 8.4), so pgloader cannot read a 9.x server. Use the image and the options of 8.4, and load the 9.x dump into it: tested with a dump of MySQL 9.7 holding a few rows in each of the five tables, not with real data, so the rehearsal is the proof.
-   - An older MySQL: this guide does not cover it.
+   - MySQL 5.7: `<image>` is `mysql:5.7` and there are no `<options>`: leave them out, as the plugin is the default of 5.7. Tested on `mysql:5.7` with pgloader 3.6.7. The image has no arm64 build, so on an ARM workstation Docker runs it by emulation.
+   - A MySQL older than 5.7: this guide does not cover it.
 
    ```
-   docker run --name vaultwarden-source-copy -e MYSQL_ROOT_PASSWORD=<password> -e MYSQL_DATABASE=vaultwarden -p 127.0.0.1:<local port>:3306 -d <image> <options>
+   docker run --name vaultwarden-source-copy -e MYSQL_ROOT_PASSWORD=<local password> -e MYSQL_DATABASE=vaultwarden -p 127.0.0.1:<local port>:3306 -d <image> <options>
    ```
 
 2. Load the dump into it, as the image's page shows ([MySQL image](https://github.com/docker-library/docs/blob/master/mysql/README.md), "Restoring data from dump files"; for the database name, [MariaDB, restoring dumps](https://mariadb.com/docs/server/clients-and-utilities/backup-restore-and-import-clients/mariadb-dump#restoring-dumps)). If it cannot connect, wait a few seconds and run it again. If the dump names a database of its own, the tables went there: use that name in step 5, in place of `vaultwarden`.
@@ -289,11 +290,11 @@ Upstream documents this conversion and calls it unsupported and not robustly tes
 
 3. Let the target create its tables, and do nothing else, as in step 3 of the SQLite source.
 4. Stop the web process, check that the target holds no accounts, take the backup, open the tunnel (all above).
-5. Install the latest 3.x of [pgloader](https://pgloader.readthedocs.io/en/latest/install.html): the wiki warns that the official Ubuntu package is outdated and fails with newer PostgreSQL, and points to the [PostgreSQL Apt Repository](https://www.postgresql.org/download/linux/ubuntu/). `pgloader --version` shows what you have; pgloader's site also offers a 4.x build, which this guide does not cover. Write `vaultwarden.load`, as the wiki gives it, with the local server's address in place of the wiki's (read on 2026-11-27: check the wiki for a newer version of this file). The user is `root`, and the password and the port are those of step 1. The `ALTER SCHEMA` name is that of the MySQL database ([pgloader, MySQL](https://pgloader.readthedocs.io/en/latest/ref/mysql.html)). The wiki adds `?sslmode=require` to the PostgreSQL address if the connection needs SSL.
+5. Install the latest 3.x of [pgloader](https://pgloader.readthedocs.io/en/latest/install.html): the wiki warns that the official Ubuntu package is outdated and fails with newer PostgreSQL, and points to the [PostgreSQL Apt Repository](https://www.postgresql.org/download/linux/ubuntu/). `pgloader --version` shows what you have; pgloader's site also offers a 4.x build, which this guide does not cover. Write `vaultwarden.load`, as the wiki gives it, with the local server's address in place of the wiki's (read on 2026-11-27: check the wiki for a newer version of this file). The user is `root`, and `<local password>` and `<local port>` are those of step 1; `<password>` on the `postgresql://` line is the target's, from the tunnel URL: not the same one. The `ALTER SCHEMA` name is that of the MySQL database ([pgloader, MySQL](https://pgloader.readthedocs.io/en/latest/ref/mysql.html)). The wiki adds `?sslmode=require` to the PostgreSQL address if the connection needs SSL.
 
    ```
    load database
-        from mysql://root:<password>@127.0.0.1:<local port>/vaultwarden
+        from mysql://root:<local password>@127.0.0.1:<local port>/vaultwarden
         into postgresql://<user>:<password>@127.0.0.1:<port>/<dbname>
         WITH data only
         EXCLUDING TABLE NAMES MATCHING '__diesel_schema_migrations'
@@ -322,6 +323,8 @@ aws s3 sync s3://<source bucket>/<prefix>/attachments attachments --endpoint-url
 aws s3 sync s3://<source bucket>/<prefix>/sends sends --endpoint-url <source endpoint>
 ```
 
+If the source named its folders otherwise (`ATTACHMENTS_FOLDER`, `SENDS_FOLDER`), write its names in the `s3://` addresses above. Whatever they were, after this download the folders on your workstation are `attachments` and `sends`: these are the `<attachments folder>` and `<sends folder>` of the upload below.
+
 Give the AWS CLI the access key of the app and the region of its bucket ([environment variables](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-envvars.html)): `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are the app's, `AWS_REGION` is its `S3_REGION`, and `S3_BUCKET` and `S3_ENDPOINT` are read the same way (`scalingo --app <app> env-get S3_BUCKET`).
 
 ```
@@ -330,9 +333,10 @@ export AWS_SECRET_ACCESS_KEY=<secret key>
 export AWS_REGION=<S3_REGION>
 ```
 
-**Only if the app has `S3_PATH_STYLE=true`**, also set the addressing style of the S3 commands ([S3 configuration](https://docs.aws.amazon.com/cli/latest/topic/s3-config.html), `addressing_style`). The AWS CLI has no environment variable for it, and `aws configure set` writes to `~/.aws/config` for good. `AWS_CONFIG_FILE` names the file the CLI reads and writes its settings to ([environment variables](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-envvars.html)): point it at a file of its own, and delete that file with the end of the work.
+**Only if the app has `S3_PATH_STYLE=true`**, also set the addressing style of the S3 commands ([S3 configuration](https://docs.aws.amazon.com/cli/latest/topic/s3-config.html), `addressing_style`). The AWS CLI has no environment variable for it, and `aws configure set` writes to `~/.aws/config` for good. `AWS_CONFIG_FILE` names the file the CLI reads and writes its settings to ([environment variables](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-envvars.html)): point it at a file of its own, and delete that file with the end of the work. Unset `AWS_PROFILE` and `AWS_DEFAULT_PROFILE` too: if your shell exports either, the new file has no such profile and every `aws` command fails with `The config profile (<name>) could not be found`.
 
 ```
+unset AWS_PROFILE AWS_DEFAULT_PROFILE
 export AWS_CONFIG_FILE="$PWD/aws-config-vaultwarden"
 aws configure set default.s3.addressing_style path
 ```
@@ -372,11 +376,14 @@ The provider's answer to point 5 says which settings the source changed. Set the
 scalingo --app <app> env-set SMTP_HOST=<host> SMTP_FROM=<sender> SMTP_PORT=<port>
 ```
 
-**Do not put a secret in that command**: `SMTP_PASSWORD`, `YUBICO_SECRET_KEY`, `DUO_SKEY` and `PUSH_INSTALLATION_KEY` are secrets. `env-set` prints every value it sets back to the terminal ([CLI source](https://github.com/Scalingo/cli/blob/1640dd5/env/edit.go#L53-L55)), and your shell keeps the command in its history. Type the value at a hidden prompt (bash or zsh) and give it to `env-set` on its standard input, as a `.env` line (`--file -`: [CLI source](https://github.com/Scalingo/cli/blob/1640dd5/env/edit.go#L135-L141), [usage](https://github.com/Scalingo/cli/blob/1640dd5/cmd/env.go#L96)); `> /dev/null` hides what the CLI prints back. Run it once per secret, with its name in place of `SMTP_PASSWORD`. The quotes keep `$`, `#` and `\` as they are, and the CLI's `.env` reader stops at a `'` inside the value: with such a value, use the dashboard instead (not verified).
+**Do not put a secret in that command**: `SMTP_PASSWORD`, `YUBICO_SECRET_KEY`, `DUO_SKEY` and `PUSH_INSTALLATION_KEY` are secrets. `env-set` prints every value it sets back to the terminal ([CLI source](https://github.com/Scalingo/cli/blob/1640dd5/env/edit.go#L53-L55)), and your shell keeps the command in its history. Type the value at a hidden prompt (bash or zsh) and give it to `env-set` on its standard input, as a `.env` line (`--file -`: [CLI source](https://github.com/Scalingo/cli/blob/1640dd5/env/edit.go#L135-L141), [usage](https://github.com/Scalingo/cli/blob/1640dd5/cmd/env.go#L96)); `> /dev/null` hides what the CLI prints back. Run it once per secret, with its name in place of `SMTP_PASSWORD`. `IFS=` keeps a space at the start or the end of the value. The single quotes keep `$`, `#`, `"` and a `\` inside the value as they are, but the CLI's `.env` reader ([godotenv](https://github.com/joho/godotenv) v1.5.1, tested) fails on a value that ends in `\`, and then prints the whole secret in its error message, which `> /dev/null` does not hide. A `'` inside the value cuts it, or sets a stray variable, without any error. The `case` below refuses both: with such a value, use the dashboard instead.
 
 ```
-printf 'SMTP password: '; read -rs SMTP_PASSWORD; echo
-printf "SMTP_PASSWORD='%s'\n" "$SMTP_PASSWORD" | scalingo --app <app> env-set --file - > /dev/null
+printf 'SMTP password: '; IFS= read -rs SMTP_PASSWORD; echo
+case "$SMTP_PASSWORD" in
+  *\'* | *\\) echo "Refused: the value has a ' or ends in a backslash. Use the dashboard." ;;
+  *) printf "SMTP_PASSWORD='%s'\n" "$SMTP_PASSWORD" | scalingo --app <app> env-set --file - > /dev/null ;;
+esac
 unset SMTP_PASSWORD
 ```
 

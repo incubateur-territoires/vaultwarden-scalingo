@@ -129,13 +129,17 @@ read -r -d "" GUIDE_NEEDLES <<'EOF'
 ### MySQL or MariaDB source@@https://github.com/dani-garcia/vaultwarden/wiki/Using-the-PostgreSQL-Backend
 ### MySQL or MariaDB source@@docker run --name vaultwarden-source-copy
 ### MySQL or MariaDB source@@docker exec -i vaultwarden-source-copy
-### MySQL or MariaDB source@@-e MARIADB_ROOT_PASSWORD=<password> -e MARIADB_DATABASE=vaultwarden -p 127.0.0.1:<local port>:3306 -d mariadb:<version>
+### MySQL or MariaDB source@@-e MARIADB_ROOT_PASSWORD=<local password> -e MARIADB_DATABASE=vaultwarden -p 127.0.0.1:<local port>:3306 -d mariadb:<version>
 ### MySQL or MariaDB source@@exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" vaultwarden
 ### MySQL or MariaDB source@@exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" vaultwarden
 ### MySQL or MariaDB source@@-p 127.0.0.1:<local port>:3306 -d <image> <options>
 ### MySQL or MariaDB source@@or another free port, for example `33306`
-### MySQL or MariaDB source@@from mysql://root:<password>@127.0.0.1:<local port>/vaultwarden
+### MySQL or MariaDB source@@from mysql://root:<local password>@127.0.0.1:<local port>/vaultwarden
 ### MySQL or MariaDB source@@`--default-authentication-plugin=mysql_native_password`
+### MySQL or MariaDB source@@MySQL 8.0, and 8.1 to 8.3
+### MySQL or MariaDB source@@MySQL 5.7: `<image>` is `mysql:5.7`
+### MySQL or MariaDB source@@Before 10.4.6 the image has no `mariadb` client
+### MySQL or MariaDB source@@`<local password>` is yours to choose
 ### MySQL or MariaDB source@@`--mysql-native-password=ON --authentication-policy=mysql_native_password`
 ### MySQL or MariaDB source@@https://dev.mysql.com/doc/refman/8.4/en/native-pluggable-authentication.html
 ### MySQL or MariaDB source@@https://github.com/dimitri/pgloader/issues/782
@@ -163,6 +167,8 @@ read -r -d "" GUIDE_NEEDLES <<'EOF'
 ## Copy the files to the bucket@@upload the key file it names as `vaultwarden/rsa_key.pem`
 ## Copy the files to the bucket@@**Only if the app has `S3_PATH_STYLE=true`**
 ## Copy the files to the bucket@@export AWS_CONFIG_FILE=
+## Copy the files to the bucket@@unset AWS_PROFILE AWS_DEFAULT_PROFILE
+## Copy the files to the bucket@@the folders on your workstation are `attachments` and `sends`
 ## Copy the files to the bucket@@--endpoint-url
 ## Copy the files to the bucket@@aws configure set default.s3.addressing_style path
 ## Copy the files to the bucket@@AWS_REGION=<S3_REGION>
@@ -175,7 +181,8 @@ read -r -d "" GUIDE_NEEDLES <<'EOF'
 ## Copy the files to the bucket@@If it fails:
 ## Set the settings@@scalingo --app <app> env-set
 ## Set the settings@@**Do not put a secret in that command**
-## Set the settings@@read -rs SMTP_PASSWORD
+## Set the settings@@IFS= read -rs SMTP_PASSWORD
+## Set the settings@@Refused: the value has a ' or ends in a backslash
 ## Set the settings@@env-set --file - > /dev/null
 ## Set the settings@@unset SMTP_PASSWORD
 ## Set the settings@@https://github.com/Scalingo/cli/blob/1640dd5/env/edit.go#L53-L55
@@ -339,17 +346,22 @@ EOF
   fi
 
   # A command line `aws configure set` writes to the operator's ~/.aws/config for good: the
-  # guide may give it only after pointing AWS_CONFIG_FILE at a file of its own.
-  config_line="$(grep -n '^aws configure set' "$file" | head -n 1 | cut -d: -f1)"
+  # guide may give it only after pointing AWS_CONFIG_FILE at a file of its own. Both lines
+  # may be indented (inside a list).
+  config_line="$(grep -n '^[[:space:]]*aws configure set' "$file" | head -n 1 | cut -d: -f1)"
   if [ -n "$config_line" ]; then
-    if ! head -n "$config_line" "$file" | grep -q '^export AWS_CONFIG_FILE='; then
+    if ! head -n "$config_line" "$file" | grep -q '^[[:space:]]*export AWS_CONFIG_FILE='; then
       problem "$file" "aws configure set needs 'export AWS_CONFIG_FILE=' before it: it would write to ~/.aws/config"
     fi
   fi
 
   # env-set prints the values back and the shell keeps them in its history: no
-  # secret on an env-set command line.
-  if grep -qE 'env-set .*(PASSWORD|SECRET|_KEY|SKEY)=' "$file"; then
+  # secret on an env-set command line. A command continued with a backslash at the
+  # end of a line is read as one line; a secret given any other way (a variable, a
+  # here-document) is not seen.
+  if awk '{ if (sub(/\\$/, "")) { joined = joined $0 " "; next } print joined $0; joined = "" }
+          END { if (joined != "") print joined }' "$file" |
+    grep -qE 'env-set .*(PASSWORD|SECRET|TOKEN|_KEY|SKEY)='; then
     problem "$file" "a secret on an env-set command line: give it on the standard input"
   fi
 
@@ -505,6 +517,17 @@ if [ -f "$GUIDE" ]; then
   expect_guide_mutant "aws configure set needs 'export AWS_CONFIG_FILE=' before it" 's%^export AWS_CONFIG_FILE=.*$%export AWS_PROFILE=x%'
   expect_guide_mutant "a secret on an env-set command line" 's/env-set SMTP_HOST=<host>/env-set SMTP_PASSWORD=<password>/'
   expect_guide_mutant "a secret on an env-set command line" 's/env-set --file - > \/dev\/null/env-set SMTP_PASSWORD=x/'
+  # The same two rules on what they used to miss: an indented command (in a list),
+  # a TOKEN, and a secret on the continuation line of an env-set.
+  expect_guide_mutant "aws configure set needs 'export AWS_CONFIG_FILE=' before it" 's/^aws configure set/   aws configure set/;\%^export AWS_CONFIG_FILE=%d'
+  expect_guide_mutant "a secret on an env-set command line" 's/env-set SMTP_HOST=<host>/env-set ADMIN_TOKEN=x/'
+  expect_guide_mutant "a secret on an env-set command line" '/env-set SMTP_HOST=<host>/{s/ SMTP_FROM=.*$/ \\/
+a\
+  SMTP_PASSWORD=x
+}'
+  # And the indented command with its indented export is fine.
+  sed -e 's/^aws configure set/   aws configure set/' -e 's/^export AWS_CONFIG_FILE=/   export AWS_CONFIG_FILE=/' "$GUIDE" > "$MUT_GUIDE"
+  expect_no_problem check_guide "$MUT_GUIDE"
 
   guide_mutant_each contains "$GUIDE_NEEDLES" ""
   guide_mutant_each message "$GUIDE_MESSAGE_NEEDLES" "quoted"
