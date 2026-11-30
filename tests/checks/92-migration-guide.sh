@@ -167,7 +167,7 @@ read -r -d "" GUIDE_NEEDLES <<'EOF'
 ## Copy the files to the bucket@@upload the key file it names as `vaultwarden/rsa_key.pem`
 ## Copy the files to the bucket@@**Only if the app has `S3_PATH_STYLE=true`**
 ## Copy the files to the bucket@@export AWS_CONFIG_FILE=
-## Copy the files to the bucket@@unset AWS_PROFILE
+## Copy the files to the bucket@@unset AWS_PROFILE AWS_DEFAULT_PROFILE
 ## Copy the files to the bucket@@the folders on your workstation are `attachments` and `sends`
 ## Copy the files to the bucket@@--endpoint-url
 ## Copy the files to the bucket@@aws configure set default.s3.addressing_style path
