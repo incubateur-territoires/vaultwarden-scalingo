@@ -161,6 +161,7 @@ expect_problem "missing heading: ## Backups" check_readme tests/fixtures/readme/
 expect_problem "headings out of order" check_readme tests/fixtures/readme/wrong-order.md
 expect_problem "deploy button must link to" check_readme tests/fixtures/readme/missing-button.md
 expect_problem "deploy button must link to" check_readme tests/fixtures/readme/button-without-badge.md
+expect_problem "deploy button must link to" check_readme tests/fixtures/readme/button-wrong-branch.md
 expect_problem "security sentence missing" check_readme tests/fixtures/readme/misplaced-security.md
 expect_problem "Upgrade must give the backup command" check_readme tests/fixtures/readme/upgrade-without-backup.md
 expect_problem "before the deploy command" check_readme tests/fixtures/readme/upgrade-backup-after-deploy.md
