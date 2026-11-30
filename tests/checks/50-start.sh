@@ -18,6 +18,7 @@ AWS_ACCESS_KEY_ID=$START_KEY
 AWS_SECRET_ACCESS_KEY=$START_SECRET
 ADMIN_TOKEN=$START_ADMIN"
 START_DATA="s3://my-bucket/vaultwarden?endpoint=https://s3.fr-par.scw.cloud&region=fr-par&enable_virtual_host_style="
+START_CLASS="&default_storage_class=STANDARD"
 START_PFX=" !     "
 START_S3_MSG="is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
 START_NODB="${START_PFX}NO DATABASE_URL FOUND! Please provision a PostgreSQL addon."
@@ -132,7 +133,7 @@ start_eq "exit status" "$START_RC" "0"
 start_eq "ROCKET_PORT must equal PORT" "$(start_get ROCKET_PORT)" "8080"
 start_eq "ROCKET_ADDRESS must be 0.0.0.0" "$(start_get ROCKET_ADDRESS)" "0.0.0.0"
 start_eq "DATABASE_URL must be passed untouched" "$(start_get DATABASE_URL)" "$START_DB"
-start_eq "DATA_FOLDER must be the S3 URI (virtual host style)" "$(start_get DATA_FOLDER)" "${START_DATA}true"
+start_eq "DATA_FOLDER must be the S3 URI (virtual host style)" "$(start_get DATA_FOLDER)" "${START_DATA}true$START_CLASS"
 start_eq "DATABASE_MAX_CONNS must default to 5" "$(start_get DATABASE_MAX_CONNS)" "5"
 start_eq "WEB_VAULT_FOLDER must be under VAULTWARDEN_HOME" "$(start_get WEB_VAULT_FOLDER)" "$START_HOME/web-vault"
 start_eq "WEB_VAULT_ENABLED must default to true" "$(start_get WEB_VAULT_ENABLED)" "true"
@@ -148,18 +149,24 @@ start_clean
 
 # --- variants
 start_ok "path style" "S3_PATH_STYLE=true" S3_PATH_STYLE=true
-start_eq "S3_PATH_STYLE=true must turn virtual host style off" "$(start_get DATA_FOLDER)" "${START_DATA}false"
+start_eq "S3_PATH_STYLE=true must turn virtual host style off" "$(start_get DATA_FOLDER)" "${START_DATA}false$START_CLASS"
 start_clean
 start_ok "path style upper" "S3_PATH_STYLE=TRUE" S3_PATH_STYLE=TRUE
-start_eq "S3_PATH_STYLE is case-insensitive" "$(start_get DATA_FOLDER)" "${START_DATA}false"
+start_eq "S3_PATH_STYLE is case-insensitive" "$(start_get DATA_FOLDER)" "${START_DATA}false$START_CLASS"
 start_clean
 start_ok "path style false" "S3_PATH_STYLE=false" S3_PATH_STYLE=false
-start_eq "S3_PATH_STYLE=false must keep virtual host style" "$(start_get DATA_FOLDER)" "${START_DATA}true"
+start_eq "S3_PATH_STYLE=false must keep virtual host style" "$(start_get DATA_FOLDER)" "${START_DATA}true$START_CLASS"
+start_clean
+start_ok "storage class" "S3_STORAGE_CLASS=INTELLIGENT_TIERING" S3_STORAGE_CLASS=INTELLIGENT_TIERING
+start_eq "S3_STORAGE_CLASS must be passed as default_storage_class" "$(start_get DATA_FOLDER)" "${START_DATA}true&default_storage_class=INTELLIGENT_TIERING"
+start_clean
+start_ok "storage class empty" "S3_STORAGE_CLASS=" S3_STORAGE_CLASS=
+start_eq "an empty S3_STORAGE_CLASS must fall back to STANDARD" "$(start_get DATA_FOLDER)" "${START_DATA}true$START_CLASS"
 start_clean
 start_ok "forced values" "forced values" ROCKET_ADDRESS=127.0.0.1 ROCKET_PORT=1 DATA_FOLDER=/data
 start_eq "ROCKET_ADDRESS is forced" "$(start_get ROCKET_ADDRESS)" "0.0.0.0"
 start_eq "ROCKET_PORT is forced" "$(start_get ROCKET_PORT)" "8080"
-start_eq "DATA_FOLDER is forced" "$(start_get DATA_FOLDER)" "${START_DATA}true"
+start_eq "DATA_FOLDER is forced" "$(start_get DATA_FOLDER)" "${START_DATA}true$START_CLASS"
 start_clean
 start_ok "overrides" "operator overrides" DATABASE_MAX_CONNS=3 TMPDIR=/var/tmp
 start_eq "DATABASE_MAX_CONNS must be kept when set" "$(start_get DATABASE_MAX_CONNS)" "3"
@@ -212,6 +219,10 @@ ${START_PFX}S3_ENDPOINT $START_S3_MSG
 ${START_PFX}S3_REGION $START_S3_MSG
 ${START_PFX}AWS_ACCESS_KEY_ID $START_S3_MSG
 ${START_PFX}AWS_SECRET_ACCESS_KEY $START_S3_MSG" -S3_BUCKET -S3_ENDPOINT -S3_REGION -AWS_ACCESS_KEY_ID -AWS_SECRET_ACCESS_KEY
+for start_class in 'STANDARD&x=y' 'standard' 'ONEZONE-IA' 'STANDARD IA'; do
+  start_fail "bad storage class" "${START_PFX}S3_STORAGE_CLASS must contain only uppercase letters, digits and _ (got: $start_class)." "S3_STORAGE_CLASS=$start_class"
+done
+unset start_class
 start_fail "everything wrong" "$START_NODB
 ${START_PFX}DOMAIN must start with https:// (got: http://x).
 ${START_PFX}S3_REGION $START_S3_MSG

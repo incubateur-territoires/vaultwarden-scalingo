@@ -124,6 +124,7 @@ Set these as environment variables of the app. None is in the deploy form.
 | `SMTP_USERNAME` | Mail server user. |
 | `SMTP_PASSWORD` | Mail server password. |
 | `DATABASE_MAX_CONNS` | Maximum database connections. Default `5`, which fits the starter PostgreSQL plans. Raise it with a bigger plan. |
+| `S3_STORAGE_CLASS` | Storage class of the files written to the bucket. Default `STANDARD`, which AWS and S3-compatible providers accept. On AWS you may set `INTELLIGENT_TIERING`. Uppercase letters, digits and `_` only. |
 
 ## Troubleshooting
 
@@ -134,6 +135,7 @@ Messages starting with ` !     ` come from this repository's scripts: the last f
 | Bucket unreachable: the log shows an S3 error such as `NoSuchBucket`, and attachments fail to upload | The bucket does not exist, or its name is wrong | Fix `S3_BUCKET` and restart. |
 | Wrong credentials: the log shows `AccessDenied`, `InvalidAccessKeyId` or `SignatureDoesNotMatch` | The access key is wrong, or may not use this bucket | Fix `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and check the key can read and write the bucket. |
 | Wrong endpoint: the log shows a connection, DNS or redirect error | The endpoint or the region is not the one of the bucket | Fix `S3_ENDPOINT` and `S3_REGION`; try `S3_PATH_STYLE=true` if your provider needs it. |
+| Wrong storage class: the log shows `InvalidStorageClass`, and Vaultwarden exits at start | The provider does not accept the storage class in `S3_STORAGE_CLASS` (default `STANDARD`) | Set `S3_STORAGE_CLASS` to a class the message lists for your region, and restart. |
 | NO DATABASE_URL FOUND! Please provision a PostgreSQL addon. | The app has no PostgreSQL add-on, or it is still provisioning | Add a PostgreSQL add-on, wait for it, restart. |
 | DOMAIN is not set, or DOMAIN must start with https:// | `DOMAIN` is missing or does not start with `https://` | Set `DOMAIN` to the public HTTPS address of the app. |
 | VERSIONS pins no release yet (RELEASE_TAG is empty). | No release of this repository is pinned in `VERSIONS` | The maintainer publishes a release and merges the pin pull request. |

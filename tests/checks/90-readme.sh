@@ -18,11 +18,12 @@ Backups
 Optional settings
 Troubleshooting
 Security"
-README_OPTIONAL="SMTP_HOST SMTP_FROM SMTP_PORT SMTP_USERNAME SMTP_PASSWORD DATABASE_MAX_CONNS"
+README_OPTIONAL="SMTP_HOST SMTP_FROM SMTP_PORT SMTP_USERNAME SMTP_PASSWORD DATABASE_MAX_CONNS S3_STORAGE_CLASS"
 # Each symptom is the start of the first cell of a row of the Troubleshooting table.
 README_SYMPTOMS="Bucket unreachable
 Wrong credentials
 Wrong endpoint
+Wrong storage class
 NO DATABASE_URL FOUND
 DOMAIN
 VERSIONS pins no release yet
@@ -180,6 +181,8 @@ if [ -f README.md ]; then
   expect_mutant_problem "security sentence missing" 'Keep this instance up to date'
   expect_mutant_problem "Optional settings must name SMTP_PORT" 'SMTP_PORT'
   expect_mutant_problem "starting with 'Wrong credentials'" '^| *Wrong credentials'
+  expect_mutant_problem "Optional settings must name S3_STORAGE_CLASS" 'S3_STORAGE_CLASS. | Storage class'
+  expect_mutant_problem "starting with 'Wrong storage class'" '^| *Wrong storage class'
   expect_mutant_problem "starting with 'DOMAIN'" '^| *DOMAIN'
   expect_mutant_problem "Upgrade must give the backup command" 'backups-create'
   expect_mutant_problem "Upgrade must give the deploy command" 'archive/refs/heads/main'
