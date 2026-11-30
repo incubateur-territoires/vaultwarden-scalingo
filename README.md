@@ -19,7 +19,7 @@ Why the bucket: Scalingo's disk is erased at every restart, so attachments, Send
 
 If the bucket is on Scaleway:
 
-- Give the IAM policy of the key the rule `ObjectStorageFullAccess` (or `BucketsRead` plus `ObjectsRead`, `ObjectsWrite` and `ObjectsDelete`), on the project that owns the bucket.
+- Give the IAM policy of the application or user that owns the key the permission set `ObjectStorageFullAccess` (or `ObjectStorageBucketsRead` plus `ObjectStorageObjectsRead`, `ObjectStorageObjectsWrite` and `ObjectStorageObjectsDelete`), on the project that owns the bucket.
 - The preferred Object Storage project of the API key must be the project of the bucket.
 - A bucket policy overrides IAM. If the bucket has one, it must allow the key too.
 
@@ -83,13 +83,19 @@ Enable versioning on the bucket. Never delete the prefix `vaultwarden/`: it cont
 
 ### Secure the admin token
 
-Store a hash of the token, not the token. In the Scalingo CLI, with your app name in place of `<app>`, run:
+Store a hash of the token, not the token. Use the Scalingo CLI, with your app name in place of `<app>`. Every `scalingo` command in this README also takes `--region <region>` (for example `--region osc-secnum-fr1`) when your app is not in the default region. Run:
 
 ```
 scalingo --app <app> run vaultwarden/vaultwarden hash --preset owasp
 ```
 
-It asks for the password you will type in `/admin`, then prints a hash that starts with `$argon2id$`. Set it as `ADMIN_TOKEN` in the environment of the app, **in single quotes** so no character is changed (`$` included), then restart the app. Check that `/admin` accepts your password.
+It asks for the password you will type in `/admin` (upstream refuses a password shorter than 8 characters), then prints a line of the form `ADMIN_TOKEN='$argon2id$...'`, quotes included. Give that line to `env-set` as it is, so that your shell passes the hash on:
+
+```
+scalingo --app <app> env-set ADMIN_TOKEN='$argon2id$...'
+```
+
+The quotes belong to the shell command: they are not part of the value. If you set the variable in the Scalingo dashboard instead, paste the hash without the quotes, because the dashboard stores quotes as part of the value, and Vaultwarden then takes the value for a plain token and refuses your password. Then restart the app, and check that `/admin` accepts your password.
 
 If you saved settings in the admin page, `config.json` in the bucket holds an `admin_token` that overrides the environment variable: change the token there.
 
@@ -104,7 +110,7 @@ New versions arrive as pull requests in this repository, and the maintainer merg
 1. A pull request named `chore(deps): bump Vaultwarden from A to B` updates the upstream versions. Once it is merged, the maintainer publishes a release.
 2. The release is built and checked on both stacks, then a second pull request, `chore(release): deploy <tag> ...`, pins it. Once the maintainer has merged it, the new version is on the `main` branch and your app can take it.
 
-To take it, with the [Scalingo CLI](https://doc.scalingo.com/tools/cli/start) and your app name in place of `<app>`. Every `scalingo` command below, here and elsewhere in this README, also takes `--region <region>` (for example `--region osc-secnum-fr1`) when your app is not in the default region.
+To take it, use the [Scalingo CLI](https://doc.scalingo.com/tools/cli/start), with your app name in place of `<app>`:
 
 1. Take a PostgreSQL backup first. Database migrations run automatically at start and cannot be reversed.
 
@@ -174,17 +180,18 @@ Set these as environment variables of the app. None is in the deploy form.
 
 ## Troubleshooting
 
-Messages starting with ` !     ` come from this repository's scripts: the last five rows appear in the build log, the two before them in the application logs. S3 problems are only visible in the application logs (`scalingo logs`), at start or at the first file write.
+Messages starting with ` !     ` come from this repository's scripts: the last five rows appear in the build log, the three before them in the application logs. S3 problems are only visible in the application logs (`scalingo logs`), at start or at the first file write.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Bucket unreachable: the log shows an S3 error such as `NoSuchBucket`, and attachments fail to upload | The bucket does not exist, or its name is wrong | Fix `S3_BUCKET` and restart. |
 | Wrong credentials: the log shows `AccessDenied`, `InvalidAccessKeyId` or `SignatureDoesNotMatch` | The access key is wrong, or may not use this bucket | Fix `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and check the key can read and write the bucket. |
-| Wrong endpoint: the log shows a connection, DNS or redirect error | The endpoint or the region is not the one of the bucket, or `S3_ENDPOINT` is the address of the bucket | Set `S3_ENDPOINT` to the endpoint of the region (`https://s3.fr-par.scw.cloud`), fix `S3_REGION`; try `S3_PATH_STYLE=true` if your provider needs it. |
+| Wrong endpoint: the log shows a connection, DNS or redirect error | The endpoint or the region is not the one of the bucket | Set `S3_ENDPOINT` to the endpoint of the region (`https://s3.fr-par.scw.cloud`), fix `S3_REGION`; try `S3_PATH_STYLE=true` if your provider needs it. |
 | AccessDenied although the key is right (Scaleway) | The IAM policy of the key does not cover the project of the bucket, the preferred Object Storage project of the key is another one, or a bucket policy denies the key | See Scaleway access key, in Before you deploy. |
 | Downloading a Send or an attachment fails with "Failed to fetch", and the browser console shows a Content Security Policy message | The web vault is not allowed to connect to the bucket address | The app adds it to `ALLOWED_CONNECT_SRC` at start. Check that you run a version that does, and that `config.json` from the admin page does not override it with another value. |
 | Downloading a Send or an attachment fails, and the browser console shows "No 'Access-Control-Allow-Origin'" | The bucket has no CORS rule for your app, or the origin in it is not exactly `DOMAIN` (a trailing slash is enough) | Apply the CORS rule of Before you deploy. |
 | Wrong storage class: the log shows `InvalidStorageClass`, and Vaultwarden exits at start | The provider does not accept the storage class in `S3_STORAGE_CLASS` (default `STANDARD`) | Set `S3_STORAGE_CLASS` to a class the message lists for your region, and restart. |
+| `S3_ENDPOINT must be the region endpoint, not the bucket address: remove '<bucket>.' from it (got: <endpoint>).` | `S3_ENDPOINT` is the address of the bucket, not the endpoint of the region | Remove `<bucket>.` from `S3_ENDPOINT` (`https://s3.fr-par.scw.cloud`), and restart. |
 | NO DATABASE_URL FOUND! Please provision a PostgreSQL addon. | The app has no PostgreSQL add-on, or it is still provisioning | Add a PostgreSQL add-on, wait for it, restart. |
 | DOMAIN is not set, or DOMAIN must start with https:// | `DOMAIN` is missing or does not start with `https://` | Set `DOMAIN` to the public HTTPS address of the app. |
 | VERSIONS pins no release yet (RELEASE_TAG is empty). | No release of this repository is pinned in `VERSIONS` | The maintainer publishes a release and merges the pin pull request. |

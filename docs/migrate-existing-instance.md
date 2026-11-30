@@ -13,6 +13,8 @@ Two things to know:
 
 Check the versions of the source and of this project before anything else: see [Check the versions](#check-the-versions).
 
+Every `scalingo` command in this guide also takes `--region <region>` (for example `--region osc-secnum-fr1`) when your app is not in the default region.
+
 ## What to ask your hosting provider
 
 Send this message as it is. The `<...>` parts are yours to fill in.
