@@ -81,9 +81,11 @@ tar -xzf "$asset" -C "$BUILD_DIR" ||
   fail "Could not extract $ASSET_NAME into the build directory. Check that the build has disk space left, then deploy again."
 
 # Keep what the binary says: a missing library, or a stack it cannot run on,
-# shows there and nowhere else.
+# shows there and nowhere else. Run it with an empty environment, so what it
+# prints can never depend on the app's variables (admin token, DATABASE_URL,
+# S3 keys) present in the build environment.
 status=0
-said="$("$BUILD_DIR/vaultwarden/vaultwarden" --version 2>&1)" || status=$?
+said="$(env -i PATH="$PATH" "$BUILD_DIR/vaultwarden/vaultwarden" --version 2>&1)" || status=$?
 if [ "$status" -ne 0 ]; then
   echo "       vaultwarden --version exited with status $status:" >&2
   printf '%s\n' "$said" | sed 's/^/       /' >&2
