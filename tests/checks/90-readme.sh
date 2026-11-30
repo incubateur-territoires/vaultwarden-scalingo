@@ -3,7 +3,8 @@
 # copies of the real README with one line removed, then run on README.md.
 
 README_TITLE="# Deploy Vaultwarden on Scalingo"
-README_BUTTON="https://my.scalingo.com/deploy?source=https://github.com/incubateur-territoires/vaultwarden-scalingo"
+# Scalingo deploys the branch "master" when the source has no #ref; this repo's branch is main.
+README_BUTTON="https://my.scalingo.com/deploy?source=https://github.com/incubateur-territoires/vaultwarden-scalingo#main"
 README_BADGE="https://cdn.scalingo.com/deploy/button.svg"
 README_SENTENCE="Vaultwarden is an unofficial, lightweight server compatible with Bitwarden clients."
 README_SECURITY="Keep this instance up to date: Vaultwarden publishes security fixes regularly."
@@ -161,6 +162,7 @@ expect_problem "missing heading: ## Backups" check_readme tests/fixtures/readme/
 expect_problem "headings out of order" check_readme tests/fixtures/readme/wrong-order.md
 expect_problem "deploy button must link to" check_readme tests/fixtures/readme/missing-button.md
 expect_problem "deploy button must link to" check_readme tests/fixtures/readme/button-without-badge.md
+expect_problem "deploy button must link to" check_readme tests/fixtures/readme/button-wrong-branch.md
 expect_problem "security sentence missing" check_readme tests/fixtures/readme/misplaced-security.md
 expect_problem "Upgrade must give the backup command" check_readme tests/fixtures/readme/upgrade-without-backup.md
 expect_problem "before the deploy command" check_readme tests/fixtures/readme/upgrade-backup-after-deploy.md
@@ -192,6 +194,10 @@ if [ -f README.md ]; then
   expect_mutant_problem "Upgrade must give the migration count query" 'SELECT count'
   expect_mutant_problem "Upgrade must give the restore step" '\[Restore the database backup\]'
   expect_mutant_problem "deploy button must link to" 'cdn.scalingo.com/deploy/button.svg'
+  no_ref="$(mktemp)"
+  sed 's|vaultwarden-scalingo#main)|vaultwarden-scalingo)|' README.md > "$no_ref"
+  expect_problem "deploy button must link to" check_readme "$no_ref"
+  rm -f "$no_ref"
   redeploy="$(mktemp)"
   sed '/backups-create/a\
 scalingo --app <app> deploy https://example.org/archive/<previous-commit>.tar.gz
