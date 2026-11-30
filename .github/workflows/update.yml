@@ -103,7 +103,10 @@ jobs:
 
       # Where each checksum comes from (the pull request says it too):
       # - WEB_VAULT_SHA256: the sha256sums.txt that bw_web_builds publishes
-      #   with the web vault release; the tarball is then checked against it.
+      #   with the web vault release; the tarball is then checked against it,
+      #   and against its .asc signature, by the key pinned by fingerprint in
+      #   scripts/upstream-web-vault.sh (sha256sums.txt is not signed: the
+      #   signature is what shows the tarball is the maintainers' own).
       # - VAULTWARDEN_SOURCE_SHA256: upstream publishes none for a source
       #   archive. It is computed here from the archive GitHub serves for the
       #   tag, once the files in that archive are shown to be the files of the
@@ -143,6 +146,11 @@ jobs:
           curl --proto '=https' --fail --silent --show-error --location --retry 3 \
             --output "$RUNNER_TEMP/$web" "$base/$web"
           echo "$web_vault_sha256  $RUNNER_TEMP/$web" | sha256sum --check -
+          # The signature of the tarball, by the key pinned in the repository
+          # (the .asc is a published release asset: no .asc, no update).
+          curl --proto '=https' --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$web.asc" "$base/$web.asc"
+          scripts/upstream-web-vault.sh verify-signature "$RUNNER_TEMP/$web" "$RUNNER_TEMP/$web.asc"
           {
             echo "source_sha256=$source_sha256"
             echo "web_vault_version=$web_vault_version"
@@ -195,7 +203,7 @@ jobs:
           body="Bumps the upstream versions in \`VERSIONS\`: Vaultwarden $CURRENT -> $LATEST ([release notes](https://github.com/$UPSTREAM/releases/tag/$LATEST)), web vault $OLD_WEB_VAULT -> $WEB_VAULT_VERSION (the one that Vaultwarden $LATEST pins in \`docker/DockerSettings.yaml\`, not the latest web vault).
 
           Where the checksums come from:
-          - web vault \`$WEB_VAULT_SHA256\`: the \`sha256sums.txt\` of [bw_web_builds $WEB_VAULT_VERSION](https://github.com/$WEB_VAULT_UPSTREAM/releases/tag/$WEB_VAULT_VERSION); the tarball was checked against it.
+          - web vault \`$WEB_VAULT_SHA256\`: the \`sha256sums.txt\` of [bw_web_builds $WEB_VAULT_VERSION](https://github.com/$WEB_VAULT_UPSTREAM/releases/tag/$WEB_VAULT_VERSION); the tarball was checked against it, and against its \`.asc\` signature by the Vaultwarden security key pinned in this repository (fingerprint \`13BB3A34C9E380258CE43D595CB150B31F6426BC\`).
           - source \`$SOURCE_SHA256\`: computed from the archive GitHub serves for tag $LATEST. Vaultwarden publishes no checksum for it; the files of the archive were checked to be exactly the files of commit \`$COMMIT\` (same git tree \`$TREE\`), the commit the GitHub API names for the tag. That shows the archive is that commit, not that the commit is sound: read the release notes. The release build checks the checksum again.
 
           Read the release notes first: database migrations run at start and are not reversible.

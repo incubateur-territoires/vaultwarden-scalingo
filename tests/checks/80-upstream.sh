@@ -184,6 +184,74 @@ upstream_check() {
 
 upstream_check
 
+# throwaway_key HOME NAME: make a key with no passphrase in the gpg home HOME
+# (a short path under /tmp: gpg-agent's socket lives there and its path cannot
+# be long), export its public half to HOME/NAME.asc and print its fingerprint.
+throwaway_key() {
+  local home="$1" name="$2"
+  GNUPGHOME="$home" gpg --batch --pinentry-mode loopback --passphrase '' \
+    --quick-generate-key "Throwaway $name <$name@example.com>" ed25519 sign never > /dev/null 2>&1 || return 1
+  GNUPGHOME="$home" gpg --batch --armor --export "$name@example.com" > "$home/$name.asc" 2> /dev/null || return 1
+  GNUPGHOME="$home" gpg --batch --with-colons --fingerprint "$name@example.com" 2> /dev/null \
+    | awk -F: '/^fpr:/ { print $10; exit }'
+}
+
+# The signature of the web vault tarball (scripts/upstream-web-vault.sh
+# verify-signature), on a tarball signed by throwaway keys made here: no
+# network, nothing committed that looks like a real key.
+signature_check() {
+  local home work fpr_good fpr_other tar asc
+  work="$(mktemp -d)"
+  home="$(mktemp -d /tmp/gpg-check.XXXXXX)"
+  chmod 700 "$home"
+  if ! fpr_good="$(throwaway_key "$home" good)" || ! fpr_other="$(throwaway_key "$home" other)" ||
+    [[ ! $fpr_good =~ ^[0-9A-F]{40}$ || ! $fpr_other =~ ^[0-9A-F]{40}$ ]]; then
+    problem scripts/upstream-web-vault.sh "the test could not make throwaway gpg keys"
+  else
+    tar="$work/bw_web_v1.tar.gz"
+    asc="$tar.asc"
+    printf 'web vault\n' > "$tar"
+    GNUPGHOME="$home" gpg --batch --armor --detach-sign --local-user "$fpr_good" --output "$asc" "$tar" > /dev/null 2>&1
+    GNUPGHOME="$home" gpg --batch --armor --detach-sign --local-user "$fpr_other" --output "$work/other.asc" "$tar" > /dev/null 2>&1
+
+    # A good signature by the pinned key passes, and prints nothing.
+    upstream_says "" verify-signature "$tar" "$asc" "$home/good.asc" "$fpr_good"
+
+    # Everything else is refused, with a reason.
+    printf 'web vault, altered\n' > "$work/altered.tar.gz"
+    upstream_fails "not a good signature" verify-signature "$work/altered.tar.gz" "$asc" "$home/good.asc" "$fpr_good"
+    # Signed by another key: unknown to the pinned keyring.
+    upstream_fails "not a good signature" verify-signature "$tar" "$work/other.asc" "$home/good.asc" "$fpr_good"
+    upstream_fails "no signature" verify-signature "$tar" "$work/absent.asc" "$home/good.asc" "$fpr_good"
+    : > "$work/empty.asc"
+    upstream_fails "no good signature" verify-signature "$tar" "$work/empty.asc" "$home/good.asc" "$fpr_good"
+    printf 'not a signature\n' > "$work/garbage.asc"
+    upstream_fails "no good signature" verify-signature "$tar" "$work/garbage.asc" "$home/good.asc" "$fpr_good"
+    # The key file is not the key that the fingerprint pins: the wrong key, a
+    # swapped file, two keys, no key, or a fingerprint changed alone.
+    upstream_fails "is not the pinned key" verify-signature "$tar" "$asc" "$home/other.asc" "$fpr_good"
+    upstream_fails "is not the pinned key" verify-signature "$tar" "$asc" "$home/good.asc" "$fpr_other"
+    cat "$home/good.asc" "$home/other.asc" > "$work/two-keys.asc"
+    upstream_fails "is not the pinned key" verify-signature "$tar" "$asc" "$work/two-keys.asc" "$fpr_good"
+    upstream_fails "is not the pinned key" verify-signature "$tar" "$asc" tests/fixtures/upstream/sha256sums.txt "$fpr_good"
+    upstream_fails "not a key fingerprint" verify-signature "$tar" "$asc" "$home/good.asc" "${fpr_good%????}"
+    upstream_fails "not a key fingerprint" verify-signature "$tar" "$asc" "$home/good.asc" "$(printf '%s' "$fpr_good" | tr A-F a-f)"
+    upstream_fails "cannot read" verify-signature "$work/absent.tar.gz" "$asc" "$home/good.asc" "$fpr_good"
+    upstream_fails "cannot read" verify-signature "$tar" "$asc" "$work/absent-key.asc" "$fpr_good"
+    # The key pinned in the repository: a signature by a throwaway key is not
+    # one of its signatures. ("is not the pinned key" instead would mean that
+    # the key file of the repository is not the key of the pinned fingerprint.)
+    upstream_fails "not a good signature" verify-signature "$tar" "$asc"
+    upstream_fails "usage" verify-signature "$tar"
+  fi
+  GNUPGHOME="$home" gpgconf --kill all > /dev/null 2>&1 || true
+  rm -rf "$home" "$work"
+}
+
+if require_tool gpg && require_tool gpgv; then
+  signature_check
+fi
+
 # check_update_workflow FILE: the update workflow runs weekly and by hand, and
 # every script it names exists (a renamed script must not leave it broken until
 # the next upstream release).
@@ -226,6 +294,13 @@ EOF
   if grep -qE 'commits/[$]' "$file"; then
     problem "$file" "asks the API for a commit by a bare name: use commits/refs/tags/NAME (a branch of the same name answers too)"
   fi
+  # Fail closed: the web vault tarball is verified against its signature, and
+  # the verdict is not swallowed.
+  if ! grep -qE 'scripts/upstream-web-vault\.sh verify-signature ' "$file"; then
+    problem "$file" "must verify the signature of the web vault (scripts/upstream-web-vault.sh verify-signature)"
+  elif grep -E 'upstream-web-vault\.sh verify-signature ' "$file" | grep -qE '[|][|]|[|] *true|;[[:space:]]*true'; then
+    problem "$file" "must not ignore a failed signature check of the web vault (no || after verify-signature)"
+  fi
   while IFS= read -r script; do
     [ -n "$script" ] || continue
     [ -f "$script" ] || problem "$file" "names $script, which does not exist"
@@ -247,6 +322,8 @@ expect_problem "must not have the job token" check_update_workflow tests/fixture
 expect_problem "must not have the job token" check_update_workflow tests/fixtures/upstream/update-token-in-workflow-env.yml
 expect_problem "must not have the job token" check_update_workflow tests/fixtures/upstream/update-github-token-in-download.yml
 expect_problem "Merge or close it first" check_update_workflow tests/fixtures/upstream/update-notice-then.yml
+expect_problem "must verify the signature of the web vault" check_update_workflow tests/fixtures/upstream/update-no-signature.yml
+expect_problem "must not ignore a failed signature check" check_update_workflow tests/fixtures/upstream/update-ignored-signature.yml
 
 if [ -f .github/workflows/update.yml ]; then
   check_update_workflow .github/workflows/update.yml
