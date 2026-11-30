@@ -26,8 +26,49 @@ upstream_says() {
   fi
 }
 
+# tree_of_altered_archive REPO WORK: commit one more change to REPO (src/main.rs
+# altered, same paths), write WORK/altered.tar.gz from it and print its tree.
+tree_of_altered_archive() {
+  local repo="$1" work="$2"
+  (
+    cd "$repo" || exit 1
+    echo 'fn main() { altered() }' > src/main.rs
+    git add --force .
+    git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m two
+    git archive --format=tar --prefix=project-1.0/ HEAD | gzip -n > "$work/altered.tar.gz"
+    git rev-parse 'HEAD^{tree}'
+  ) 2> /dev/null
+}
+
+# raw_tree_of_hostile_archive WORK: write WORK/hostile.tar.gz (a .gitattributes
+# that rewrites line endings and expands $Id$, a CRLF file and a $Id: x$ file)
+# and print the tree of the raw bytes, from `hash-object --no-filters` and
+# `mktree`, in a repository of its own.
+raw_tree_of_hostile_archive() {
+  local work="$1" dir blob entries
+  dir="$work/hostile/project-1.0"
+  mkdir -p "$dir"
+  printf '* text eol=crlf ident\n' > "$dir/.gitattributes"
+  printf 'one\r\ntwo\r\n' > "$dir/crlf.txt"
+  # shellcheck disable=SC2016 # a literal $Id$ keyword, not an expansion
+  printf '%s\n' '$Id: expanded by someone$' >"$dir/keyword.txt"
+  tar -cf - -C "$work/hostile" project-1.0 | gzip -n > "$work/hostile.tar.gz"
+  (
+    export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1
+    git init -q --bare "$work/hostile-objects.git" || exit 1
+    export GIT_DIR="$work/hostile-objects.git"
+    entries=""
+    for name in .gitattributes crlf.txt keyword.txt; do
+      blob="$(git hash-object -w --no-filters "$dir/$name")" || exit 1
+      entries="$entries$(printf '100644 blob %s\t%s\n' "$blob" "$name")
+"
+    done
+    printf '%s' "$entries" | git mktree
+  ) 2> /dev/null
+}
+
 upstream_check() {
-  local work sum got
+  local work sum got altered raw
   work="$(mktemp -d)"
   sum=354de9056c871e48db84975985e7d57c111ac6537bd4e4720488019e8638060f
 
@@ -102,6 +143,23 @@ upstream_check() {
   else
     # Executable bit, symlink and a file that .gitignore names all count.
     upstream_says "$tree" tree-of "$work/genuine.tar.gz"
+    # The same paths with one file altered: the tree is the tree of the altered
+    # files (a hash of the names alone would give the genuine one).
+    if ! altered="$(tree_of_altered_archive "$repo" "$work")" || [ "$altered" = "$tree" ]; then
+      problem scripts/upstream-web-vault.sh "the test could not make an archive with the same paths and one altered file"
+    else
+      upstream_says "$altered" tree-of "$work/altered.tar.gz"
+    fi
+    # A hostile .gitattributes (text eol=crlf, ident) with a CRLF file and a
+    # $Id$ keyword: what is hashed is what is in the tar, so the tree is the one
+    # of the raw bytes. Without the attributes git itself puts in the repository
+    # (info/attributes, which wins over the file) the CRLF and the keyword would
+    # be rewritten and the tree would differ.
+    if ! raw="$(raw_tree_of_hostile_archive "$work")" || [[ ! $raw =~ ^[0-9a-f]{40}$ ]]; then
+      problem scripts/upstream-web-vault.sh "the test could not make an archive with a hostile .gitattributes"
+    else
+      upstream_says "$raw" tree-of "$work/hostile.tar.gz"
+    fi
     # A tar whose header names the genuine commit but whose files are others:
     # `git get-tar-commit-id` accepts it, the tree must not match.
     mkdir "$work/evil" "$work/evil/project-1.0" "$work/evil/project-1.0/src"
@@ -142,12 +200,29 @@ check_update_workflow() {
       next unless step.is_a?(Hash) && step["uses"].to_s.start_with?("actions/checkout@")
       puts "must not keep the token in .git/config (checkout needs persist-credentials: false)" unless (step["with"] || {})["persist-credentials"] == false
     end
+    # The step that unpacks the downloads makes no API call: no token for it,
+    # from its own env, from the env of its job or from the env of the workflow
+    # (gh reads GH_TOKEN, then GITHUB_TOKEN).
+    env_of = lambda { |h| h.is_a?(Hash) && h["env"].is_a?(Hash) ? h["env"] : {} }
+    doc_env = env_of.call(doc)
+    jobs.each do |job|
+      job_env = env_of.call(job)
+      (job["steps"] || []).each do |step|
+        next unless step.is_a?(Hash) && step["run"].to_s.include?("scripts/upstream-web-vault.sh")
+        puts "the step #{step["name"].inspect} has no token and must not call the GitHub API (unauthenticated calls share the limit of the runner address): look it up in the step that has the token" if step["run"].to_s =~ /api\.github\.com|gh api/
+        names = (doc_env.keys + job_env.keys + env_of.call(step).keys) & %w[GH_TOKEN GITHUB_TOKEN]
+        puts "the step #{step["name"].inspect} reads downloads and must not have the job token (#{names.uniq.join(", ")}) in its env" unless names.empty?
+      end
+    end
   ' "$file" 2>&1)"
   while IFS= read -r line; do
     [ -n "$line" ] && problem "$file" "$line"
   done <<EOF
 $report
 EOF
+  if grep -qE 'Merge or close it, then' "$file"; then
+    problem "$file" "a notice promises a version once the open bump is merged or closed (after a merge nothing is proposed, after a close the next run fails on the kept branch): say 'Merge or close it first'"
+  fi
   if grep -qE 'commits/[$]' "$file"; then
     problem "$file" "asks the API for a commit by a bare name: use commits/refs/tags/NAME (a branch of the same name answers too)"
   fi
@@ -166,6 +241,12 @@ expect_problem "scripts/absent.sh, which does not exist" check_update_workflow t
 expect_problem "no concurrency group" check_update_workflow tests/fixtures/upstream/update-no-concurrency.yml
 expect_problem "persist-credentials: false" check_update_workflow tests/fixtures/upstream/update-persists-credentials.yml
 expect_problem "by a bare name" check_update_workflow tests/fixtures/upstream/update-bare-tag.yml
+expect_problem "must not have the job token" check_update_workflow tests/fixtures/upstream/update-token-in-download.yml
+expect_problem "must not call the GitHub API" check_update_workflow tests/fixtures/upstream/update-api-call-in-download.yml
+expect_problem "must not have the job token" check_update_workflow tests/fixtures/upstream/update-token-in-job-env.yml
+expect_problem "must not have the job token" check_update_workflow tests/fixtures/upstream/update-token-in-workflow-env.yml
+expect_problem "must not have the job token" check_update_workflow tests/fixtures/upstream/update-github-token-in-download.yml
+expect_problem "Merge or close it first" check_update_workflow tests/fixtures/upstream/update-notice-then.yml
 
 if [ -f .github/workflows/update.yml ]; then
   check_update_workflow .github/workflows/update.yml
