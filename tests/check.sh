@@ -12,6 +12,7 @@ export CHECK_LOG
 # (0 passes the gate silently): CURRENT_MODULE names the file being loaded, so
 # the exit trap can tell and fail the run.
 CURRENT_MODULE=""
+# shellcheck disable=SC2329 # invoked by the EXIT trap
 finish() {
   local status=$?
   rm -f "$CHECK_LOG"
@@ -28,7 +29,8 @@ trap finish EXIT
 for module in "${CHECKS_DIR:-tests/checks}"/*.sh; do
   # A file that does not parse is a problem, not a silent skip.
   if ! syntax="$(bash -n "$module" 2>&1)"; then
-    problem "$module" "syntax error: $syntax"
+    # bash -n prefixes its message with the path, which problem() prints already.
+    problem "$module" "syntax error: ${syntax#"$module: "}"
     continue
   fi
   CURRENT_MODULE="$module"
