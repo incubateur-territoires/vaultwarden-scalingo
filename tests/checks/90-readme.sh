@@ -25,6 +25,7 @@ README_SYMPTOMS="Bucket unreachable
 Wrong credentials
 Wrong endpoint
 Wrong storage class
+\`S3_ENDPOINT must be the region endpoint
 NO DATABASE_URL FOUND
 DOMAIN
 VERSIONS pins no release yet
