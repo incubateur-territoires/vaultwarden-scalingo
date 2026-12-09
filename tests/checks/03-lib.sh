@@ -11,7 +11,7 @@ case "$lib_out" in
   "check: some/file.sh: shellcheck: "*) ;;
   *) problem tests/lib.sh "problem must start with 'check: FILE: RULE' (got '$lib_out')" ;;
 esac
-if [ "$lib_lines" -ne 1 ] || [ "$lib_out_lines" -ne 1 ]; then
+if [[ "$lib_lines" -ne 1 ]] || [[ "$lib_out_lines" -ne 1 ]]; then
   problem tests/lib.sh "a multi-line message must be one problem line (log=$lib_lines, output=$lib_out_lines)"
 fi
 rm -f "$lib_log"
@@ -43,7 +43,7 @@ lib_all="$(
 )"
 lib_out="$(printf '%s\n' "$lib_all" | grep '^check: scripts/')"
 # shellcheck disable=SC2016 # the expected report holds a literal $x
-if [ "$lib_out" != 'check: scripts/some.sh: shellcheck: In scripts/some.sh line 3: | echo $x |      ^-- SC2086: Double quote.' ]; then
+if [[ "$lib_out" != 'check: scripts/some.sh: shellcheck: In scripts/some.sh line 3: | echo $x |      ^-- SC2086: Double quote.' ]]; then
   problem tests/checks/10-shell.sh "a tool's leading empty line must not show in the problem (got '$lib_out')"
 fi
 # The run says which shellcheck it used, so a CI log shows the pinned one.

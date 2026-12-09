@@ -15,7 +15,7 @@ fail() {
   exit 1
 }
 
-[ "$#" -eq 3 ] || fail "usage: set-version.sh FILE KEY VALUE"
+[[ "$#" -eq 3 ]] || fail "usage: set-version.sh FILE KEY VALUE"
 file="$1"
 key="$2"
 value="$3"

@@ -11,7 +11,7 @@ problem() {
   local msg="" line
   # Pure bash: the self-tests call this with an empty PATH.
   while IFS= read -r line; do
-    [ -n "${line//[[:space:]]/}" ] && msg="${msg:+$msg | }$line"
+    [[ -n "${line//[[:space:]]/}" ]] && msg="${msg:+$msg | }$line"
   done <<EOF
 $2
 EOF
@@ -25,7 +25,7 @@ EOF
 strip_leading_blank_lines() {
   local line started=""
   while IFS= read -r line; do
-    if [ -z "$started" ] && [ -z "${line//[[:space:]]/}" ]; then
+    if [[ -z "$started" ]] && [[ -z "${line//[[:space:]]/}" ]]; then
       continue
     fi
     started=1
@@ -55,7 +55,7 @@ optional_tool() {
   if command -v "$1" > /dev/null 2>&1; then
     return 0
   fi
-  if [ "${CI:-}" = "true" ]; then
+  if [[ "${CI:-}" = "true" ]]; then
     problem "$1" "not installed (required in CI)"
   else
     warn "$1 not installed, skipping (CI runs it)"
@@ -70,11 +70,11 @@ optional_tool_selftest() {
   empty="$(mktemp -d)"
   log="$(mktemp)"
   out="$(PATH="$empty" CHECK_LOG="$log" CI='' optional_tool "$name")"
-  if [ "$out" != "check: $name not installed, skipping (CI runs it)" ] || [ -s "$log" ]; then
+  if [[ "$out" != "check: $name not installed, skipping (CI runs it)" ]] || [[ -s "$log" ]]; then
     problem "$name" "a missing tool must only warn outside CI"
   fi
   PATH="$empty" CHECK_LOG="$log" CI=true optional_tool "$name" > /dev/null
-  if [ ! -s "$log" ]; then
+  if [[ ! -s "$log" ]]; then
     problem "$name" "a missing tool must be a problem when CI=true"
   fi
   rm -rf "$empty" "$log"
@@ -106,7 +106,7 @@ expect_no_problem() {
   CHECK_LOG="$inner_log"
   "$@" > /dev/null 2>&1
   CHECK_LOG="$outer_log"
-  if [ -s "$inner_log" ]; then
+  if [[ -s "$inner_log" ]]; then
     reported="$(head -n 1 "$inner_log")"
     problem "$fixture" "expected no problem, got: ${reported#check: }"
   fi

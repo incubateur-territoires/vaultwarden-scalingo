@@ -5,7 +5,7 @@
 
 # Recursion guard: if tests/check.sh ever ignored CHECKS_DIR, the nested run
 # would source this file again, without end. The nested runs set the marker.
-if [ -n "${RUNNER_TEST_NESTED:-}" ]; then
+if [[ -n "${RUNNER_TEST_NESTED:-}" ]]; then
   problem tests/check.sh "the runner ignored CHECKS_DIR and loaded tests/checks/04-runner.sh again"
   return 0
 fi
@@ -19,7 +19,7 @@ runner_case() {
   printf '%s\n' ': # a healthy check file' > "$dir/20-fine.sh"
   out="$(RUNNER_TEST_NESTED=1 CHECKS_DIR="$dir" bash tests/check.sh 2>&1)"
   rc=$?
-  if [ "$rc" -eq 0 ]; then
+  if [[ "$rc" -eq 0 ]]; then
     problem tests/check.sh "$1: the run must fail (got exit 0: $out)"
   fi
   case "$out" in
@@ -48,7 +48,7 @@ runner_dir="$(mktemp -d)"
 printf '%s\n' 'false' > "$runner_dir/10-ends-false.sh"
 runner_rc=0
 runner_out="$(RUNNER_TEST_NESTED=1 CHECKS_DIR="$runner_dir" bash tests/check.sh 2>&1)" || runner_rc=$?
-if [ "$runner_rc" -ne 0 ] || [ "$runner_out" != "check: all passed" ]; then
+if [[ "$runner_rc" -ne 0 ]] || [[ "$runner_out" != "check: all passed" ]]; then
   problem tests/check.sh "a check file ending with a failing command must still pass (got '$runner_out')"
 fi
 rm -rf "$runner_dir"
@@ -58,7 +58,7 @@ runner_dir="$(mktemp -d)"
 printf '%s\n' ': # a healthy check file' > "$runner_dir/10-fine.sh"
 runner_rc=0
 runner_out="$(RUNNER_TEST_NESTED=1 CHECKS_DIR="$runner_dir" bash tests/check.sh 2>&1)" || runner_rc=$?
-if [ "$runner_rc" -ne 0 ] || [ "$runner_out" != "check: all passed" ]; then
+if [[ "$runner_rc" -ne 0 ]] || [[ "$runner_out" != "check: all passed" ]]; then
   problem tests/check.sh "a healthy check file must pass (got '$runner_out')"
 fi
 rm -rf "$runner_dir"

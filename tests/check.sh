@@ -16,7 +16,7 @@ CURRENT_MODULE=""
 finish() {
   local status=$?
   rm -f "$CHECK_LOG"
-  if [ -n "$CURRENT_MODULE" ]; then
+  if [[ -n "$CURRENT_MODULE" ]]; then
     echo "check: $CURRENT_MODULE: ended the run (exit $status)"
     exit 1
   fi
@@ -40,7 +40,7 @@ for module in "${CHECKS_DIR:-tests/checks}"/*.sh; do
 done
 
 count="$(wc -l < "$CHECK_LOG" | tr -d ' ')"
-if [ "$count" -eq 0 ]; then
+if [[ "$count" -eq 0 ]]; then
   echo "check: all passed"
   exit 0
 fi

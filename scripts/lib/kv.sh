@@ -12,7 +12,7 @@
 # defined more than once.
 read_kv() {
   local file="$1" key="$2" out rc
-  if [ ! -f "$file" ] || [ ! -r "$file" ]; then
+  if [[ ! -f "$file" ]] || [[ ! -r "$file" ]]; then
     echo "read_kv: cannot read $file" >&2
     return 2
   fi

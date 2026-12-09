@@ -44,14 +44,14 @@ EOF
 
   asset="$(sed -n 's/^  ASSET: *//p' "$workflow")"
   script_asset="$(sed -n 's/^ASSET_NAME=//p' "$script")"
-  if [ -z "$asset" ]; then
+  if [[ -z "$asset" ]]; then
     problem "$workflow" "env ASSET is missing"
-  elif [ "$asset" != "$script_asset" ]; then
+  elif [[ "$asset" != "$script_asset" ]]; then
     problem "$workflow" "env ASSET ($asset) must be the ASSET_NAME of the packaging script (${script_asset:-none})"
   fi
   while IFS= read -r literal; do
-    [ -n "$literal" ] || continue
-    [ "$literal" = "dist/$asset" ] || problem "$workflow" "$literal must be dist/$asset (the env ASSET)"
+    [[ -n "$literal" ]] || continue
+    [[ "$literal" = "dist/$asset" ]] || problem "$workflow" "$literal must be dist/$asset (the env ASSET)"
   done <<EOF
 $(grep -ohE 'dist/[A-Za-z0-9_.-]+\.tar\.gz' "$workflow")
 EOF
@@ -88,7 +88,7 @@ broken_yaml_is_one_problem() {
   log="$(mktemp)"
   CHECK_LOG="$log" release_fixture broken-yaml > /dev/null 2>&1
   lines="$(wc -l < "$log" | tr -d ' ')"
-  if [ "$lines" != 1 ] || ! grep -qF "tests/fixtures/release/broken-yaml/release.yml: invalid YAML" "$log"; then
+  if [[ "$lines" != 1 ]] || ! grep -qF "tests/fixtures/release/broken-yaml/release.yml: invalid YAML" "$log"; then
     problem tests/fixtures/release/broken-yaml "a workflow that does not parse must be reported once, as invalid YAML"
   fi
   rm -f "$log"
@@ -113,7 +113,7 @@ yaml_and_shape_are_told_apart() {
 }
 yaml_and_shape_are_told_apart
 
-if [ -f .github/workflows/release.yml ]; then
+if [[ -f .github/workflows/release.yml ]]; then
   check_release .github/workflows/release.yml scripts/package-release.sh
 fi
 
@@ -124,9 +124,9 @@ fi
 check_dispatch_targets() {
   local workflow="$1" name target
   while IFS= read -r name; do
-    [ -n "$name" ] || continue
+    [[ -n "$name" ]] || continue
     target="$(dirname "$workflow")/$name"
-    if [ ! -f "$target" ]; then
+    if [[ ! -f "$target" ]]; then
       problem "$workflow" "gh workflow run $name: no such workflow next to it"
     elif ! ruby -ryaml -e '
       doc = YAML.safe_load(File.read(ARGV[0]), aliases: true)
@@ -145,6 +145,6 @@ expect_no_problem check_dispatch_targets tests/fixtures/dispatch/none/release.ym
 expect_problem "ci.yml has no workflow_dispatch trigger" check_dispatch_targets tests/fixtures/dispatch/no-dispatch/release.yml
 expect_problem "gh workflow run ci.yml: no such workflow" check_dispatch_targets tests/fixtures/dispatch/missing/release.yml
 
-if [ -f .github/workflows/release.yml ]; then
+if [[ -f .github/workflows/release.yml ]]; then
   check_dispatch_targets .github/workflows/release.yml
 fi

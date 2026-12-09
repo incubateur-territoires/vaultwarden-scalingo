@@ -21,9 +21,9 @@ pin_release_check() {
   if ! out="$(bash "$script" "$file" v1.2.3 "$sums" "$repo" 2> /dev/null)"; then
     problem "$script" "exits non-zero when it pins a release"
   fi
-  [ "$out" = "$sha" ] || problem "$script" "must print the checksum it pinned (got: $out)"
-  [ "$(read_kv "$file" RELEASE_TAG 2> /dev/null)" = "v1.2.3" ] || problem "$script" "must set RELEASE_TAG"
-  [ "$(read_kv "$file" RELEASE_ASSET_SHA256 2> /dev/null)" = "$sha" ] || problem "$script" "must set RELEASE_ASSET_SHA256"
+  [[ "$out" = "$sha" ]] || problem "$script" "must print the checksum it pinned (got: $out)"
+  [[ "$(read_kv "$file" RELEASE_TAG 2> /dev/null)" = "v1.2.3" ]] || problem "$script" "must set RELEASE_TAG"
+  [[ "$(read_kv "$file" RELEASE_ASSET_SHA256 2> /dev/null)" = "$sha" ]] || problem "$script" "must set RELEASE_ASSET_SHA256"
   expect_no_problem check_versions "$file"
 
   # A newer release replaces the pin of an older one.
@@ -31,8 +31,8 @@ pin_release_check() {
   if ! bash "$script" "$file" v1.2.4 "$sums" "$repo" > /dev/null 2>&1; then
     problem "$script" "must replace the pin of an older release"
   fi
-  [ "$(read_kv "$file" RELEASE_TAG 2> /dev/null)" = "v1.2.4" ] || problem "$script" "must replace RELEASE_TAG"
-  [ "$(read_kv "$file" RELEASE_ASSET_SHA256 2> /dev/null)" = "$newer" ] || problem "$script" "must replace RELEASE_ASSET_SHA256"
+  [[ "$(read_kv "$file" RELEASE_TAG 2> /dev/null)" = "v1.2.4" ]] || problem "$script" "must replace RELEASE_TAG"
+  [[ "$(read_kv "$file" RELEASE_ASSET_SHA256 2> /dev/null)" = "$newer" ]] || problem "$script" "must replace RELEASE_ASSET_SHA256"
 
   # Refusals: non-zero, a reason on stderr, the file untouched.
   printf '%s  vaultwarden-scalingo-x86_64-linux.tar.gz\n' "$sha" > "$sums"
@@ -54,14 +54,14 @@ pin_release_check() {
   refuses "$script" "RELEASE_REPOSITORY is $repo but this workflow runs in someone/fork" "$file" v1.2.3 "$sums" someone/fork
   refuses "$script" "RELEASE_REPOSITORY" "$file" v1.2.3 "$sums" ""
   refuses "$script" "cannot read" "$work/absent-versions" v1.2.3 "$sums" "$repo"
-  [ "$(cat "$file")" = "$before" ] || problem "$script" "a refused call must leave the file untouched"
+  [[ "$(cat "$file")" = "$before" ]] || problem "$script" "a refused call must leave the file untouched"
 
   # A re-run after the pin pull request was merged has nothing to change: say
   # so (git commit would only say "nothing to commit").
   bash "$script" "$file" v1.2.3 "$sums" "$repo" > /dev/null 2>&1
   before="$(cat "$file")"
   refuses "$script" "already pins v1.2.3" "$file" v1.2.3 "$sums" "$repo"
-  [ "$(cat "$file")" = "$before" ] || problem "$script" "a call with nothing to change must leave the file untouched"
+  [[ "$(cat "$file")" = "$before" ]] || problem "$script" "a call with nothing to change must leave the file untouched"
   rm -rf "$work"
 }
 

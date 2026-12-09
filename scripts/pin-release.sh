@@ -18,7 +18,7 @@ fail() {
   exit 1
 }
 
-[ "$#" -eq 4 ] || fail "usage: pin-release.sh FILE TAG SHA256SUMS REPOSITORY"
+[[ "$#" -eq 4 ]] || fail "usage: pin-release.sh FILE TAG SHA256SUMS REPOSITORY"
 file="$1"
 tag="$2"
 sums="$3"
@@ -30,7 +30,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 [[ $tag =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || fail "The tag '$tag' is not a plain tag name: pin it by hand."
 
-if [ ! -f "$sums" ] || [ ! -r "$sums" ]; then
+if [[ ! -f "$sums" ]] || [[ ! -r "$sums" ]]; then
   fail "cannot read $sums"
 fi
 # The first field of the first line, as `cut -d ' ' -f 1` gave it: a leading
@@ -39,17 +39,17 @@ line=""
 IFS= read -r line < "$sums" || true
 sha256="${line%% *}"
 [[ $sha256 =~ ^[0-9a-f]{64}$ ]] || fail "$sums does not start with a sha256."
-[ "$(grep -c '' "$sums")" -eq 1 ] || fail "$sums must hold exactly one line (the checksum of the one asset)."
+[[ "$(grep -c '' "$sums")" -eq 1 ]] || fail "$sums must hold exactly one line (the checksum of the one asset)."
 
 # read_kv explains an unreadable file and a duplicated key itself.
 pinned_repository="$(read_kv "$file" RELEASE_REPOSITORY)" || fail "Cannot read RELEASE_REPOSITORY from $file."
-if [ "$pinned_repository" != "$repository" ]; then
+if [[ "$pinned_repository" != "$repository" ]]; then
   fail "RELEASE_REPOSITORY is $pinned_repository but this workflow runs in ${repository:-an unknown repository} (a fork?): pinning its release would point Scalingo builds at a release that does not exist in $pinned_repository. Pin by hand, or change RELEASE_REPOSITORY first."
 fi
 
 current_tag="$(read_kv "$file" RELEASE_TAG)" || fail "Cannot read RELEASE_TAG from $file."
 current_sha256="$(read_kv "$file" RELEASE_ASSET_SHA256)" || fail "Cannot read RELEASE_ASSET_SHA256 from $file."
-if [ "$current_tag" = "$tag" ] && [ "$current_sha256" = "$sha256" ]; then
+if [[ "$current_tag" = "$tag" ]] && [[ "$current_sha256" = "$sha256" ]]; then
   fail "$file already pins $tag with this checksum: nothing to pin (its pull request was probably merged)."
 fi
 

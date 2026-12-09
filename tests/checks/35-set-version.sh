@@ -26,11 +26,11 @@ set_version_check() {
   if ! bash "$script" "$file" RELEASE_TAG v1.2.3 > /dev/null 2>&1; then
     problem "$script" "exits non-zero when it sets a known key"
   fi
-  if [ "$(read_kv "$file" RELEASE_TAG 2> /dev/null)" != "v1.2.3" ]; then
+  if [[ "$(read_kv "$file" RELEASE_TAG 2> /dev/null)" != "v1.2.3" ]]; then
     problem "$script" "must set the value of the key"
   fi
   want="$(sed 's/^RELEASE_TAG=$/RELEASE_TAG=v1.2.3/' tests/fixtures/versions/ok-unpinned.env)"
-  if [ "$(cat "$file")" != "$want" ]; then
+  if [[ "$(cat "$file")" != "$want" ]]; then
     problem "$script" "must change only the line of the key (comments and order kept)"
   fi
 
@@ -40,13 +40,13 @@ set_version_check() {
 
   # A value can be replaced, and emptied.
   bash "$script" "$file" RELEASE_TAG v2.0.0 > /dev/null 2>&1
-  [ "$(read_kv "$file" RELEASE_TAG 2> /dev/null)" = "v2.0.0" ] || problem "$script" "must replace a value already set"
+  [[ "$(read_kv "$file" RELEASE_TAG 2> /dev/null)" = "v2.0.0" ]] || problem "$script" "must replace a value already set"
   bash "$script" "$file" RELEASE_TAG "" > /dev/null 2>&1
-  [ "$(read_kv "$file" RELEASE_TAG 2> /dev/null)" = "" ] || problem "$script" "must accept an empty value"
+  [[ "$(read_kv "$file" RELEASE_TAG 2> /dev/null)" = "" ]] || problem "$script" "must accept an empty value"
 
   # A value is never interpreted: backslashes and & stay as they are.
   bash "$script" "$file" RELEASE_TAG 'a\n&b' > /dev/null 2>&1
-  [ "$(read_kv "$file" RELEASE_TAG 2> /dev/null)" = 'a\n&b' ] || problem "$script" "must store the value verbatim"
+  [[ "$(read_kv "$file" RELEASE_TAG 2> /dev/null)" = 'a\n&b' ]] || problem "$script" "must store the value verbatim"
 
   # Refusals: non-zero, a reason on stderr, the file untouched.
   cp tests/fixtures/versions/ok-unpinned.env "$file"
@@ -59,7 +59,7 @@ set_version_check() {
   refuses "$script" "usage" "$file" RELEASE_TAG v1 extra
   refuses "$script" "not a valid key name" "$file" 'release_tag' v1
   refuses "$script" "cannot read" "$work/absent" RELEASE_TAG v1
-  [ "$(cat "$file")" = "$before" ] || problem "$script" "a refused call must leave the file untouched"
+  [[ "$(cat "$file")" = "$before" ]] || problem "$script" "a refused call must leave the file untouched"
 
   cp tests/fixtures/versions/duplicate-key.env "$file"
   refuses "$script" "more than once" "$file" WEB_VAULT_VERSION v2026.10.2

@@ -7,7 +7,7 @@ optional_tool_selftest shellcheck
 shell_files() {
   local dir
   for dir in scripts bin tests; do
-    [ -d "$dir" ] || continue
+    [[ -d "$dir" ]] || continue
     find "$dir" -type f \( -name '*.sh' -o -path 'bin/*' -o \
       \( -path 'tests/fixtures/*' -perm -u+x \) \)
   done

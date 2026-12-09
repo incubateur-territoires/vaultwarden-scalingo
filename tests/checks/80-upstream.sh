@@ -21,7 +21,7 @@ upstream_says() {
   shift
   if ! got="$(bash scripts/upstream-web-vault.sh "$@" 2> /dev/null)"; then
     problem scripts/upstream-web-vault.sh "must succeed: $*"
-  elif [ "$got" != "$want" ]; then
+  elif [[ "$got" != "$want" ]]; then
     problem scripts/upstream-web-vault.sh "$* must print $want (got: $got)"
   fi
 }
@@ -145,7 +145,7 @@ upstream_check() {
     upstream_says "$tree" tree-of "$work/genuine.tar.gz"
     # The same paths with one file altered: the tree is the tree of the altered
     # files (a hash of the names alone would give the genuine one).
-    if ! altered="$(tree_of_altered_archive "$repo" "$work")" || [ "$altered" = "$tree" ]; then
+    if ! altered="$(tree_of_altered_archive "$repo" "$work")" || [[ "$altered" = "$tree" ]]; then
       problem scripts/upstream-web-vault.sh "the test could not make an archive with the same paths and one altered file"
     else
       upstream_says "$altered" tree-of "$work/altered.tar.gz"
@@ -165,11 +165,11 @@ upstream_check() {
     mkdir "$work/evil" "$work/evil/project-1.0" "$work/evil/project-1.0/src"
     echo 'fn main() { evil() }' > "$work/evil/project-1.0/src/main.rs"
     { head -c 1024 "$work/genuine.tar"; tar -cf - -C "$work/evil" project-1.0; } | gzip -n > "$work/lying.tar.gz"
-    if [ -z "$(gzip -dc "$work/lying.tar.gz" | git get-tar-commit-id 2> /dev/null)" ]; then
+    if [[ -z "$(gzip -dc "$work/lying.tar.gz" | git get-tar-commit-id 2> /dev/null)" ]]; then
       problem scripts/upstream-web-vault.sh "the test could not make a tar that lies about its commit"
     else
       got="$(bash scripts/upstream-web-vault.sh tree-of "$work/lying.tar.gz" 2> /dev/null || true)"
-      if [ -z "$got" ] || [ "$got" = "$tree" ]; then
+      if [[ -z "$got" ]] || [[ "$got" = "$tree" ]]; then
         problem scripts/upstream-web-vault.sh "tree-of must give another tree for a tar that lies about its commit (got: ${got:-nothing})"
       fi
     fi
@@ -284,7 +284,7 @@ check_update_workflow() {
     end
   ' "$file" 2>&1)"
   while IFS= read -r line; do
-    [ -n "$line" ] && problem "$file" "$line"
+    [[ -n "$line" ]] && problem "$file" "$line"
   done <<EOF
 $report
 EOF
@@ -302,8 +302,8 @@ EOF
     problem "$file" "must not ignore a failed signature check of the web vault (no || after verify-signature)"
   fi
   while IFS= read -r script; do
-    [ -n "$script" ] || continue
-    [ -f "$script" ] || problem "$file" "names $script, which does not exist"
+    [[ -n "$script" ]] || continue
+    [[ -f "$script" ]] || problem "$file" "names $script, which does not exist"
   done <<EOF
 $(grep -ohE 'scripts/[A-Za-z0-9_./-]+\.sh' "$file" | sort -u)
 EOF
@@ -325,7 +325,7 @@ expect_problem "Merge or close it first" check_update_workflow tests/fixtures/up
 expect_problem "must verify the signature of the web vault" check_update_workflow tests/fixtures/upstream/update-no-signature.yml
 expect_problem "must not ignore a failed signature check" check_update_workflow tests/fixtures/upstream/update-ignored-signature.yml
 
-if [ -f .github/workflows/update.yml ]; then
+if [[ -f .github/workflows/update.yml ]]; then
   check_update_workflow .github/workflows/update.yml
   check_dispatch_targets .github/workflows/update.yml
 else

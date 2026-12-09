@@ -19,7 +19,7 @@ fail() {
   problems=$((problems + 1))
 }
 
-if [ -z "$DATABASE_URL" ]; then
+if [[ -z "$DATABASE_URL" ]]; then
   fail "NO DATABASE_URL FOUND! Please provision a PostgreSQL addon."
 fi
 
@@ -39,11 +39,11 @@ S3_ENDPOINT="${S3_ENDPOINT:-}"
 S3_REGION="${S3_REGION:-}"
 AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-}"
 AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-}"
-[ -n "$S3_BUCKET" ] || fail "S3_BUCKET is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
-[ -n "$S3_ENDPOINT" ] || fail "S3_ENDPOINT is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
-[ -n "$S3_REGION" ] || fail "S3_REGION is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
-[ -n "$AWS_ACCESS_KEY_ID" ] || fail "AWS_ACCESS_KEY_ID is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
-[ -n "$AWS_SECRET_ACCESS_KEY" ] || fail "AWS_SECRET_ACCESS_KEY is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
+[[ -n "$S3_BUCKET" ]] || fail "S3_BUCKET is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
+[[ -n "$S3_ENDPOINT" ]] || fail "S3_ENDPOINT is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
+[[ -n "$S3_REGION" ]] || fail "S3_REGION is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
+[[ -n "$AWS_ACCESS_KEY_ID" ]] || fail "AWS_ACCESS_KEY_ID is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
+[[ -n "$AWS_SECRET_ACCESS_KEY" ]] || fail "AWS_SECRET_ACCESS_KEY is not set. Vaultwarden needs an S3 bucket because Scalingo's disk is erased at every restart. See the README, section 'Storage'."
 
 # The endpoint is the region endpoint (https://s3.fr-par.scw.cloud), never the
 # bucket address. Vaultwarden's S3 client (opendal 0.59.5, s3 backend.rs,
@@ -51,7 +51,7 @@ AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-}"
 # with a bucket address; the guard is here for the CSP origin computed below,
 # which would become https://<bucket>.<bucket>.<host>. Do not drop the guard
 # because storage works without it.
-if [ -n "$S3_BUCKET" ] && [ -n "$S3_ENDPOINT" ]; then
+if [[ -n "$S3_BUCKET" ]] && [[ -n "$S3_ENDPOINT" ]]; then
   s3_authority="$(printf '%s' "$S3_ENDPOINT" | tr '[:upper:]' '[:lower:]')"
   s3_authority="${s3_authority#*://}"
   s3_authority="${s3_authority%%/*}"
@@ -71,14 +71,14 @@ case "$S3_STORAGE_CLASS" in
     ;;
 esac
 
-if [ "$problems" -gt 0 ]; then
+if [[ "$problems" -gt 0 ]]; then
   exit 1
 fi
 
 # Path-style providers need virtual host style off. The credentials stay in
 # AWS_* (the standard chain), never in the URI.
 virtual_host_style=true
-if [ "$(printf '%s' "${S3_PATH_STYLE:-}" | tr '[:upper:]' '[:lower:]')" = "true" ]; then
+if [[ "$(printf '%s' "${S3_PATH_STYLE:-}" | tr '[:upper:]' '[:lower:]')" = "true" ]]; then
   virtual_host_style=false
 fi
 
@@ -109,7 +109,7 @@ case "$(printf '%s' "$S3_ENDPOINT" | tr '[:upper:]' '[:lower:]')" in
     case "${s3_rest%/}" in
       s3.amazonaws.com | s3.amazonaws.com:443) s3_authority="s3.$S3_REGION.amazonaws.com" ;;
     esac
-    if [ "$virtual_host_style" = true ]; then
+    if [[ "$virtual_host_style" = true ]]; then
       s3_origin="https://$S3_BUCKET.$s3_authority"
     else
       s3_origin="https://$s3_authority"
@@ -117,11 +117,11 @@ case "$(printf '%s' "$S3_ENDPOINT" | tr '[:upper:]' '[:lower:]')" in
     s3_origin_lc="$(printf '%s' "$s3_origin" | tr '[:upper:]' '[:lower:]')"
     s3_allowed=false
     for s3_entry in ${ALLOWED_CONNECT_SRC:-}; do
-      if [ "$(printf '%s' "$s3_entry" | tr '[:upper:]' '[:lower:]')" = "$s3_origin_lc" ]; then
+      if [[ "$(printf '%s' "$s3_entry" | tr '[:upper:]' '[:lower:]')" = "$s3_origin_lc" ]]; then
         s3_allowed=true
       fi
     done
-    if [ "$s3_allowed" = false ]; then
+    if [[ "$s3_allowed" = false ]]; then
       ALLOWED_CONNECT_SRC="${ALLOWED_CONNECT_SRC:+$ALLOWED_CONNECT_SRC }$s3_origin"
     fi
     export ALLOWED_CONNECT_SRC
@@ -143,14 +143,14 @@ export TEMPLATES_FOLDER="${TEMPLATES_FOLDER:-$VAULTWARDEN_HOME/templates}"
 
 # The admin form says "leave it empty to disable": an empty token must not
 # reach Vaultwarden.
-if [ -z "${ADMIN_TOKEN:-}" ]; then
+if [[ -z "${ADMIN_TOKEN:-}" ]]; then
   unset ADMIN_TOKEN
 fi
 
 # The version is cosmetic: a missing manifest is not worth a line on stderr. A
 # manifest that exists but cannot be parsed (a duplicated key) still is.
 version=unknown
-if [ -f "$VAULTWARDEN_HOME/manifest" ]; then
+if [[ -f "$VAULTWARDEN_HOME/manifest" ]]; then
   version="$(read_kv "$VAULTWARDEN_HOME/manifest" VAULTWARDEN_VERSION)" || version=unknown
 fi
 echo "-----> Starting Vaultwarden $version (attachments, Sends and keys stored in s3://$S3_BUCKET)"

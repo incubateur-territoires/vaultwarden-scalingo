@@ -41,7 +41,7 @@ start_run() {
     for arg; do
       case "$arg" in "$name="* | "-$name") skip=1 ;; esac
     done
-    [ -n "$skip" ] || envs[${#envs[@]}]="$line"
+    [[ -n "$skip" ]] || envs[${#envs[@]}]="$line"
   done <<EOF
 $START_BASE
 EOF
@@ -81,7 +81,7 @@ start_get() {
 
 # start_eq RULE GOT WANT: a problem unless GOT equals WANT.
 start_eq() {
-  if [ "$2" != "$3" ]; then
+  if [[ "$2" != "$3" ]]; then
     problem scripts/start.sh "$1 ($START_LABEL: got '$2', want '$3')"
   fi
 }
@@ -91,7 +91,7 @@ start_ok() {
   local label="$1" rule="$2"
   shift 2
   start_run "$label" "$@"
-  if [ "$START_RC" -ne 0 ] || [ ! -f "$START_ENV" ]; then
+  if [[ "$START_RC" -ne 0 ]] || [[ ! -f "$START_ENV" ]]; then
     problem scripts/start.sh "$rule: must start (rc=$START_RC, err='$START_ERR')"
   fi
 }
@@ -101,10 +101,10 @@ start_fail() {
   local label="$1" want="$2"
   shift 2
   start_run "$label" "$@"
-  if [ "$START_RC" -eq 0 ]; then
+  if [[ "$START_RC" -eq 0 ]]; then
     problem scripts/start.sh "must exit non-zero ($START_LABEL)"
   fi
-  if [ -f "$START_ENV" ]; then
+  if [[ -f "$START_ENV" ]]; then
     problem scripts/start.sh "must not start Vaultwarden ($START_LABEL)"
   fi
   start_eq "must report exactly the expected messages on stderr" "$START_ERR" "$want"
@@ -123,7 +123,7 @@ start_no_admin_token() {
 if ! grep -qE '^web:[[:space:]]+scripts/start\.sh[[:space:]]*$' Procfile 2> /dev/null; then
   problem Procfile "must have a 'web: scripts/start.sh' entry"
 fi
-if [ ! -x scripts/start.sh ]; then
+if [[ ! -x scripts/start.sh ]]; then
   problem scripts/start.sh "must be executable"
 fi
 

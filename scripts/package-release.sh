@@ -18,12 +18,12 @@ fail() {
   exit 1
 }
 
-[ "$#" -eq 3 ] || fail "usage: package-release.sh BINARY WEB_VAULT_TARBALL OUT_DIR"
+[[ "$#" -eq 3 ]] || fail "usage: package-release.sh BINARY WEB_VAULT_TARBALL OUT_DIR"
 binary="$1"
 web_vault_tarball="$2"
 out_dir="$3"
-[ -f "$binary" ] || fail "binary not found: $binary"
-[ -f "$web_vault_tarball" ] || fail "web vault tarball not found: $web_vault_tarball"
+[[ -f "$binary" ]] || fail "binary not found: $binary"
+[[ -f "$web_vault_tarball" ]] || fail "web vault tarball not found: $web_vault_tarball"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/kv.sh
@@ -43,7 +43,7 @@ chmod 755 "$stage/vaultwarden/vaultwarden"
 # cannot replace the binary or the manifest.
 mkdir "$stage/web"
 tar -xzf "$web_vault_tarball" -C "$stage/web"
-[ -d "$stage/web/web-vault" ] || fail "$web_vault_tarball has no web-vault/ directory"
+[[ -d "$stage/web/web-vault" ]] || fail "$web_vault_tarball has no web-vault/ directory"
 mv "$stage/web/web-vault" "$stage/vaultwarden/web-vault"
 {
   echo "VAULTWARDEN_VERSION=$vaultwarden_version"

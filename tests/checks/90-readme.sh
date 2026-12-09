@@ -58,11 +58,11 @@ readme_section() {
 # check_readme FILE: report each rule the README breaks.
 check_readme() {
   local file="$1" heading name symptom present="" found="" section backup_at deploy_at list_at down_at restore_at up_at
-  if [ ! -f "$file" ]; then
+  if [[ ! -f "$file" ]]; then
     problem "$file" "file is missing"
     return
   fi
-  if [ "$(head -n 1 "$file")" != "$README_TITLE" ]; then
+  if [[ "$(head -n 1 "$file")" != "$README_TITLE" ]]; then
     problem "$file" "first line must be '$README_TITLE'"
   fi
   grep -qF -- "($README_BADGE)]($README_BUTTON)" "$file" ||
@@ -92,7 +92,7 @@ EOF
   done <<EOF
 $(grep '^## ' "$file")
 EOF
-  if [ "$found" != "$present" ]; then
+  if [[ "$found" != "$present" ]]; then
     problem "$file" "headings out of order: expected $present"
   fi
 
@@ -107,38 +107,38 @@ EOF
   section="$(readme_section "$file" "Upgrade")"
   backup_at="$(printf '%s\n' "$section" | grep -nF -- "$README_BACKUP_CMD" | head -n 1 | cut -d : -f 1)"
   deploy_at="$(printf '%s\n' "$section" | grep -nF -- "$README_DEPLOY_CMD" | head -n 1 | cut -d : -f 1)"
-  if [ -z "$backup_at" ]; then
+  if [[ -z "$backup_at" ]]; then
     problem "$file" "Upgrade must give the backup command ($README_BACKUP_CMD)"
   fi
-  if [ -z "$deploy_at" ]; then
+  if [[ -z "$deploy_at" ]]; then
     problem "$file" "Upgrade must give the deploy command (a URL ending $README_DEPLOY_CMD)"
   fi
-  if [ -n "$backup_at" ] && [ -n "$deploy_at" ] && [ "$backup_at" -gt "$deploy_at" ]; then
+  if [[ -n "$backup_at" ]] && [[ -n "$deploy_at" ]] && [[ "$backup_at" -gt "$deploy_at" ]]; then
     problem "$file" "Upgrade must give the backup command before the deploy command"
   fi
   list_at="$(printf '%s\n' "$section" | grep -nxE -- " *$README_SCALE_LIST_CMD" | head -n 1 | cut -d : -f 1)"
   down_at="$(printf '%s\n' "$section" | grep -nF -- "$README_SCALE_DOWN_CMD" | head -n 1 | cut -d : -f 1)"
   restore_at="$(printf '%s\n' "$section" | grep -nF -- "$README_RESTORE_LINK" | head -n 1 | cut -d : -f 1)"
   up_at="$(printf '%s\n' "$section" | grep -nF -- "$README_SCALE_UP_CMD" | head -n 1 | cut -d : -f 1)"
-  if [ -z "$list_at" ]; then
+  if [[ -z "$list_at" ]]; then
     problem "$file" "Upgrade must give the command that lists the containers ($README_SCALE_LIST_CMD)"
   fi
-  if [ -z "$down_at" ]; then
+  if [[ -z "$down_at" ]]; then
     problem "$file" "Upgrade must give the scale-to-0 command of the rollback ($README_SCALE_DOWN_CMD)"
   fi
-  if [ -z "$up_at" ]; then
+  if [[ -z "$up_at" ]]; then
     problem "$file" "Upgrade must give the scale-back command of the rollback ($README_SCALE_UP_CMD)"
   fi
-  if [ -z "$restore_at" ]; then
+  if [[ -z "$restore_at" ]]; then
     problem "$file" "Upgrade must give the restore step ($README_RESTORE_LINK)"
   fi
-  if [ -n "$list_at" ] && [ -n "$down_at" ] && [ "$list_at" -gt "$down_at" ]; then
+  if [[ -n "$list_at" ]] && [[ -n "$down_at" ]] && [[ "$list_at" -gt "$down_at" ]]; then
     problem "$file" "Upgrade must list the containers before scaling to 0"
   fi
-  if [ -n "$down_at" ] && [ -n "$restore_at" ] && [ "$down_at" -gt "$restore_at" ]; then
+  if [[ -n "$down_at" ]] && [[ -n "$restore_at" ]] && [[ "$down_at" -gt "$restore_at" ]]; then
     problem "$file" "Upgrade must scale to 0 before the restore"
   fi
-  if [ -n "$up_at" ] && [ -n "$restore_at" ] && [ "$up_at" -lt "$restore_at" ]; then
+  if [[ -n "$up_at" ]] && [[ -n "$restore_at" ]] && [[ "$up_at" -lt "$restore_at" ]]; then
     problem "$file" "Upgrade must scale back after the restore"
   fi
   case "$section" in
@@ -178,7 +178,7 @@ expect_mutant_problem() {
   rm -f "$copy"
 }
 
-if [ -f README.md ]; then
+if [[ -f README.md ]]; then
   expect_mutant_problem "first line must be" '^# Deploy Vaultwarden on Scalingo$'
   expect_mutant_problem "sentence missing: Vaultwarden is" 'unofficial, lightweight server'
   expect_mutant_problem "security sentence missing" 'Keep this instance up to date'

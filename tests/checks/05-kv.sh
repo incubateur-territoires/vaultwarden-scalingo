@@ -9,7 +9,7 @@ kv_expect() {
   local desc="$1" file="$2" key="$3" want_rc="$4" want_out="$5" out rc
   out="$(read_kv "$file" "$key" 2> /dev/null)"
   rc=$?
-  if [ "$rc" -ne "$want_rc" ] || [ "$out" != "$want_out" ]; then
+  if [[ "$rc" -ne "$want_rc" ]] || [[ "$out" != "$want_out" ]]; then
     problem "$file" "read_kv: $desc (got rc=$rc out='$out', want rc=$want_rc out='$want_out')"
   fi
 }
@@ -31,7 +31,7 @@ kv_expect_err() {
   local desc="$1" file="$2" key="$3" want_rc="$4" want_err="$5" awk_exit="${6:-}"
   local fake err rc
   fake="$(mktemp -d)"
-  if [ -n "$awk_exit" ]; then
+  if [[ -n "$awk_exit" ]]; then
     printf '#!/bin/sh\nexit %s\n' "$awk_exit" > "$fake/awk"
     chmod +x "$fake/awk"
   fi
@@ -42,7 +42,7 @@ kv_expect_err() {
     *"$want_err"*) ;;
     *) rc="stderr='$err' lacks '$want_err'" ;;
   esac
-  if [ "$rc" != "$want_rc" ]; then
+  if [[ "$rc" != "$want_rc" ]]; then
     problem "$file" "read_kv: $desc (got rc=$rc, want rc=$want_rc)"
   fi
 }

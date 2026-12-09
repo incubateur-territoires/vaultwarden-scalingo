@@ -16,7 +16,7 @@ check_dispatch_guard() {
   local say='((echo|printf)[[:space:]]+(-[A-Za-z]+[[:space:]]+)*)?' tail='([[:space:]]*>&2)?[[:space:]]*$'
   skip="^[[:space:]]*(#|$say(\"::error::[^\"]*\"|'::error::[^']*'|::error::[^;&|\"' ]*)$tail)"
   while IFS= read -r line; do
-    [ -n "$line" ] || continue
+    [[ -n "$line" ]] || continue
     if ! printf '%s\n' "$line" | grep -qE "^[[:space:]]*if ! gh workflow run +[A-Za-z0-9_.-]+( |;|\$)"; then
       problem "$workflow" "gh workflow run must be the condition of an 'if !' that reports its failure (got: $line)"
     fi
@@ -24,7 +24,7 @@ check_dispatch_guard() {
 $(grep -E 'gh workflow run +[A-Za-z0-9_.-]+' "$workflow" | grep -vE "$skip")
 EOT
   while IFS= read -r name; do
-    [ -n "$name" ] || continue
+    [[ -n "$name" ]] || continue
     if ! grep -qE "::error::.*gh workflow run $name --ref" "$workflow"; then
       problem "$workflow" "gh workflow run $name: the ::error:: message must give the command 'gh workflow run $name --ref <branch>' to run by hand"
     fi
@@ -41,6 +41,6 @@ expect_problem "must be the condition of an 'if !'" check_dispatch_guard tests/f
 expect_problem "must be the condition of an 'if !'" check_dispatch_guard tests/fixtures/dispatch-guard/error-then-run-unquoted/release.yml
 expect_problem "the ::error:: message must give the command" check_dispatch_guard tests/fixtures/dispatch-guard/no-hint/release.yml
 
-if [ -f .github/workflows/release.yml ]; then
+if [[ -f .github/workflows/release.yml ]]; then
   check_dispatch_guard .github/workflows/release.yml
 fi

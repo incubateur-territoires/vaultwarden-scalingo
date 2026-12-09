@@ -25,23 +25,23 @@ package_check() {
     rm -rf "$work"
     return
   fi
-  if [ ! -f "$out/$asset_name" ] || [ ! -f "$out/SHA256SUMS" ]; then
+  if [[ ! -f "$out/$asset_name" ]] || [[ ! -f "$out/SHA256SUMS" ]]; then
     problem "$script" "must write $asset_name and SHA256SUMS in OUT_DIR"
     rm -rf "$work"
     return
   fi
   entries="$(tar -tzf "$out/$asset_name" | sed 's#^\./##' | cut -d / -f 1 | sort -u)"
-  if [ "$entries" != "vaultwarden" ]; then
+  if [[ "$entries" != "vaultwarden" ]]; then
     problem "$script" "the asset must have one top directory, vaultwarden/ (got: $entries)"
   fi
   mkdir "$work/extract"
   tar -xzf "$out/$asset_name" -C "$work/extract"
   for want in vaultwarden/vaultwarden vaultwarden/manifest \
     vaultwarden/web-vault/index.html vaultwarden/web-vault/assets/app.css; do
-    [ -f "$work/extract/$want" ] || problem "$script" "the asset lacks $want"
+    [[ -f "$work/extract/$want" ]] || problem "$script" "the asset lacks $want"
   done
-  [ -x "$work/extract/vaultwarden/vaultwarden" ] || problem "$script" "vaultwarden/vaultwarden must be executable"
-  if [ "$("$work/extract/vaultwarden/vaultwarden")" != "Vaultwarden 1.37.5" ]; then
+  [[ -x "$work/extract/vaultwarden/vaultwarden" ]] || problem "$script" "vaultwarden/vaultwarden must be executable"
+  if [[ "$("$work/extract/vaultwarden/vaultwarden")" != "Vaultwarden 1.37.5" ]]; then
     problem "$script" "the binary must be copied unchanged"
   fi
 
@@ -50,16 +50,16 @@ package_check() {
     "WEB_VAULT_VERSION:$(read_kv VERSIONS WEB_VAULT_VERSION)" \
     "SOURCE_COMMIT:0123456789abcdef0123456789abcdef01234567"; do
     got="$(read_kv "$work/extract/vaultwarden/manifest" "${want%%:*}" 2> /dev/null)"
-    [ "$got" = "${want#*:}" ] || problem "$script" "manifest ${want%%:*} must be ${want#*:} (got: $got)"
+    [[ "$got" = "${want#*:}" ]] || problem "$script" "manifest ${want%%:*} must be ${want#*:} (got: $got)"
   done
-  if [ "$(wc -l < "$work/extract/vaultwarden/manifest" | tr -d ' ')" -ne 3 ]; then
+  if [[ "$(wc -l < "$work/extract/vaultwarden/manifest" | tr -d ' ')" -ne 3 ]]; then
     problem "$script" "manifest must hold exactly 3 keys"
   fi
 
   # SHA256SUMS: one line, sha256sum format, matching the asset.
   want="$(sha256_of "$out/$asset_name")  $asset_name"
   got="$(cat "$out/SHA256SUMS")"
-  [ "$got" = "$want" ] || problem "$script" "SHA256SUMS must be '$want' (got: '$got')"
+  [[ "$got" = "$want" ]] || problem "$script" "SHA256SUMS must be '$want' (got: '$got')"
 
   # Without GITHUB_SHA the commit comes from git.
   rm -rf "$out"
@@ -67,7 +67,7 @@ package_check() {
   tar -xzf "$out/$asset_name" -C "$work/extract"
   want="$(git rev-parse HEAD)"
   got="$(read_kv "$work/extract/vaultwarden/manifest" SOURCE_COMMIT 2> /dev/null)"
-  [ "$got" = "$want" ] || problem "$script" "without GITHUB_SHA, SOURCE_COMMIT must be git HEAD (got: $got)"
+  [[ "$got" = "$want" ]] || problem "$script" "without GITHUB_SHA, SOURCE_COMMIT must be git HEAD (got: $got)"
 
   # Refusals: nothing written on bad input.
   rm -rf "$out"
@@ -85,7 +85,7 @@ package_check() {
   if bash "$script" "$work/vaultwarden" > /dev/null 2>&1; then
     problem "$script" "must fail without its three arguments"
   fi
-  [ ! -e "$out/$asset_name" ] || problem "$script" "must not leave an asset behind after a refusal"
+  [[ ! -e "$out/$asset_name" ]] || problem "$script" "must not leave an asset behind after a refusal"
 
   # A tarball entry named like a file of the asset must not replace it: only
   # web-vault/ is taken from the tarball.
@@ -99,10 +99,10 @@ package_check() {
   mkdir "$work/collided"
   if bash "$script" "$work/vaultwarden" "$work/collide.tar.gz" "$out" > /dev/null 2>&1; then
     tar -xzf "$out/$asset_name" -C "$work/collided"
-    if [ "$("$work/collided/vaultwarden/vaultwarden")" != "Vaultwarden 1.37.5" ]; then
+    if [[ "$("$work/collided/vaultwarden/vaultwarden")" != "Vaultwarden 1.37.5" ]]; then
       problem "$script" "a web vault tarball entry named vaultwarden must not replace the binary"
     fi
-    if [ -d "$work/collided/vaultwarden/vaultwarden" ] || grep -q replaced "$work/collided/vaultwarden/manifest"; then
+    if [[ -d "$work/collided/vaultwarden/vaultwarden" ]] || grep -q replaced "$work/collided/vaultwarden/manifest"; then
       problem "$script" "only web-vault/ may be taken from the web vault tarball"
     fi
   else
