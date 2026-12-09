@@ -35,16 +35,16 @@ compile_package() {
 compile_run() {
   local label="$1" work="$2" tag="$3" pin="$4" url="$5" stack="${6:-}"
   local build="$work/build-$label" envs=() drop='^RELEASE_TAG=\|^RELEASE_ASSET_SHA256='
-  [ -z "${COMPILE_NO_REPOSITORY:-}" ] || drop="$drop\\|^RELEASE_REPOSITORY="
+  [[ -z "${COMPILE_NO_REPOSITORY:-}" ]] || drop="$drop\\|^RELEASE_REPOSITORY="
   rm -rf "$build"
   mkdir -p "$build" "$work/cache" "$work/env"
   cp -R scripts "$build/scripts"
   grep -v "$drop" VERSIONS > "$build/VERSIONS"
-  [ "$tag" = omit ] || echo "RELEASE_TAG=$tag" >> "$build/VERSIONS"
-  [ "$pin" = omit ] || echo "RELEASE_ASSET_SHA256=$pin" >> "$build/VERSIONS"
-  [ -z "$url" ] || envs[0]="VAULTWARDEN_RELEASE_URL=$url"
-  [ -z "$stack" ] || envs[${#envs[@]}]="STACK=$stack"
-  [ -z "${COMPILE_EXTRA_ENV:-}" ] || envs[${#envs[@]}]="$COMPILE_EXTRA_ENV"
+  [[ "$tag" = omit ]] || echo "RELEASE_TAG=$tag" >> "$build/VERSIONS"
+  [[ "$pin" = omit ]] || echo "RELEASE_ASSET_SHA256=$pin" >> "$build/VERSIONS"
+  [[ -z "$url" ]] || envs[0]="VAULTWARDEN_RELEASE_URL=$url"
+  [[ -z "$stack" ]] || envs[${#envs[@]}]="STACK=$stack"
+  [[ -z "${COMPILE_EXTRA_ENV:-}" ]] || envs[${#envs[@]}]="$COMPILE_EXTRA_ENV"
   env -i PATH="${COMPILE_PATH:-$PATH}" ${envs[@]+"${envs[@]}"} \
     bin/compile "$build" "$work/cache" "$work/env" > "$work/run.out" 2> "$work/run.err"
   COMPILE_RC=$?
@@ -56,7 +56,7 @@ compile_run() {
 # compile_expect_failure LABEL MESSAGE: the last run exited 1 with MESSAGE on
 # stderr, and installed nothing.
 compile_expect_failure() {
-  if [ "$COMPILE_RC" -ne 1 ]; then
+  if [[ "$COMPILE_RC" -ne 1 ]]; then
     problem scripts/compile.sh "$1: must exit 1 (got $COMPILE_RC)"
   fi
   case "$COMPILE_ERR" in
@@ -74,18 +74,18 @@ compile_check() {
       problem "$line" "must source scripts/lib/sha256.sh, not define sha256_of itself"
     fi
   done
-  [ -f scripts/lib/sha256.sh ] || problem scripts/lib/sha256.sh "is missing"
+  [[ -f scripts/lib/sha256.sh ]] || problem scripts/lib/sha256.sh "is missing"
   vw_version="$(read_kv VERSIONS VAULTWARDEN_VERSION)"
   web_version="$(read_kv VERSIONS WEB_VAULT_VERSION)"
   work="$(mktemp -d)"
   printf abc > "$work/abc"
-  if [ "$(sha256_of "$work/abc")" != ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad ]; then
+  if [[ "$(sha256_of "$work/abc")" != ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad ]]; then
     problem scripts/lib/sha256.sh "sha256_of must print the sha256 of the file"
   fi
   compile_package "$work" "#!/bin/sh
 echo \"Vaultwarden $vw_version\"
 echo \"Web-Vault $web_version\""
-  if [ ! -f "$work/out/$COMPILE_ASSET" ]; then
+  if [[ ! -f "$work/out/$COMPILE_ASSET" ]]; then
     problem scripts/package-release.sh "cannot build the fake asset for the compile tests"
     rm -rf "$work"
     return
@@ -94,36 +94,36 @@ echo \"Web-Vault $web_version\""
   # Good asset: installed, success line, then reused from the cache.
   compile_run good "$work" "$COMPILE_TAG" "$COMPILE_PIN" "$COMPILE_URL" scalingo-24
   want="-----> Installed Vaultwarden $vw_version with web vault $web_version from release $COMPILE_TAG"
-  if [ "$COMPILE_RC" -ne 0 ]; then
+  if [[ "$COMPILE_RC" -ne 0 ]]; then
     problem scripts/compile.sh "a good asset must exit 0 (got $COMPILE_RC: $COMPILE_ERR)"
   fi
   case "$COMPILE_OUT" in
     *"$want"*) ;;
     *) problem scripts/compile.sh "a good asset must print \"$want\" (got: $COMPILE_OUT)" ;;
   esac
-  [ -x "$COMPILE_BUILD/vaultwarden/vaultwarden" ] || problem scripts/compile.sh "BUILD_DIR/vaultwarden/vaultwarden must be installed and executable"
-  [ -f "$COMPILE_BUILD/vaultwarden/web-vault/index.html" ] || problem scripts/compile.sh "BUILD_DIR/vaultwarden/web-vault must be installed"
-  [ -f "$COMPILE_BUILD/vaultwarden/manifest" ] || problem scripts/compile.sh "BUILD_DIR/vaultwarden/manifest must be installed"
-  [ -f "$work/cache/vaultwarden/$COMPILE_PIN.tar.gz" ] || problem scripts/compile.sh "a verified asset must be kept in CACHE_DIR/vaultwarden/ as <sha256>.tar.gz"
+  [[ -x "$COMPILE_BUILD/vaultwarden/vaultwarden" ]] || problem scripts/compile.sh "BUILD_DIR/vaultwarden/vaultwarden must be installed and executable"
+  [[ -f "$COMPILE_BUILD/vaultwarden/web-vault/index.html" ]] || problem scripts/compile.sh "BUILD_DIR/vaultwarden/web-vault must be installed"
+  [[ -f "$COMPILE_BUILD/vaultwarden/manifest" ]] || problem scripts/compile.sh "BUILD_DIR/vaultwarden/manifest must be installed"
+  [[ -f "$work/cache/vaultwarden/$COMPILE_PIN.tar.gz" ]] || problem scripts/compile.sh "a verified asset must be kept in CACHE_DIR/vaultwarden/ as <sha256>.tar.gz"
 
   # The cache is shared with the other buildpacks: only vaultwarden/ is ours.
   echo stale > "$work/cache/vaultwarden/${COMPILE_ZERO}.tar.gz"
   echo other > "$work/cache/other.tar.gz"
   compile_run cached "$work" "$COMPILE_TAG" "$COMPILE_PIN" "file://$work/missing.tar.gz" scalingo-24
-  if [ "$COMPILE_RC" -ne 0 ]; then
+  if [[ "$COMPILE_RC" -ne 0 ]]; then
     problem scripts/compile.sh "a cached asset must be reused without the URL (got $COMPILE_RC: $COMPILE_ERR)"
   fi
   case "$COMPILE_OUT" in
     *"$want"*) ;;
     *) problem scripts/compile.sh "a cached asset must print \"$want\" (got: $COMPILE_OUT)" ;;
   esac
-  [ ! -e "$work/cache/vaultwarden/${COMPILE_ZERO}.tar.gz" ] || problem scripts/compile.sh "the cache must drop the asset of an earlier pin"
-  [ -f "$work/cache/other.tar.gz" ] || problem scripts/compile.sh "the cache cleanup must not delete files outside CACHE_DIR/vaultwarden/"
+  [[ ! -e "$work/cache/vaultwarden/${COMPILE_ZERO}.tar.gz" ]] || problem scripts/compile.sh "the cache must drop the asset of an earlier pin"
+  [[ -f "$work/cache/other.tar.gz" ]] || problem scripts/compile.sh "the cache cleanup must not delete files outside CACHE_DIR/vaultwarden/"
 
   # A cached file that does not match the pin is not trusted.
   echo corrupt > "$work/cache/vaultwarden/$COMPILE_PIN.tar.gz"
   compile_run corrupt-cache "$work" "$COMPILE_TAG" "$COMPILE_PIN" "$COMPILE_URL" scalingo-24
-  if [ "$COMPILE_RC" -ne 0 ]; then
+  if [[ "$COMPILE_RC" -ne 0 ]]; then
     problem scripts/compile.sh "a corrupt cached asset must be downloaded again (got $COMPILE_RC: $COMPILE_ERR)"
   fi
   rm -rf "$work/cache"
@@ -131,10 +131,10 @@ echo \"Web-Vault $web_version\""
   # Wrong checksum: refused, nothing extracted, nothing cached.
   compile_run mismatch "$work" "$COMPILE_TAG" "$COMPILE_ZERO" "$COMPILE_URL" scalingo-24
   compile_expect_failure "a wrong checksum" "Checksum mismatch for $COMPILE_ASSET: expected $COMPILE_ZERO, got $(sha256_of "$work/out/$COMPILE_ASSET"). Refusing to install."
-  if [ -e "$COMPILE_BUILD/vaultwarden" ]; then
+  if [[ -e "$COMPILE_BUILD/vaultwarden" ]]; then
     problem scripts/compile.sh "a wrong checksum must extract nothing into BUILD_DIR"
   fi
-  if [ -n "$(find "$work/cache" -type f)" ]; then
+  if [[ -n "$(find "$work/cache" -type f)" ]]; then
     problem scripts/compile.sh "a wrong checksum must keep nothing in CACHE_DIR"
   fi
 
@@ -224,16 +224,16 @@ exit 127'
   printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s/args"\n' "$work" > "$work/tramp/scripts/compile.sh"
   chmod +x "$work/tramp/scripts/compile.sh"
   bin/compile "$work/tramp" cache-dir env-dir > /dev/null 2>&1
-  if [ "$(cat "$work/args" 2> /dev/null)" != "$work/tramp
+  if [[ "$(cat "$work/args" 2> /dev/null)" != "$work/tramp
 cache-dir
-env-dir" ]; then
+env-dir" ]]; then
     problem bin/compile "must run \$1/scripts/compile.sh with BUILD_DIR CACHE_DIR ENV_DIR"
   fi
 
   # bin/detect: a Vaultwarden app has a VERSIONS file.
   mkdir -p "$work/app" "$work/other"
   : > "$work/app/VERSIONS"
-  if ! line="$(bin/detect "$work/app" 2> /dev/null)" || [ "$line" != "Vaultwarden" ]; then
+  if ! line="$(bin/detect "$work/app" 2> /dev/null)" || [[ "$line" != "Vaultwarden" ]]; then
     problem bin/detect "must print Vaultwarden and exit 0 when VERSIONS exists"
   fi
   if bin/detect "$work/other" > /dev/null 2>&1; then
@@ -241,7 +241,7 @@ env-dir" ]; then
   fi
 
   # bin/release: the Procfile defines the process.
-  if [ "$(bin/release "$work/app" 2> /dev/null)" != "--- {}" ]; then
+  if [[ "$(bin/release "$work/app" 2> /dev/null)" != "--- {}" ]]; then
     problem bin/release "must print --- {}"
   fi
 
@@ -251,12 +251,12 @@ env-dir" ]; then
 compile_check
 
 for compile_file in .buildpacks bin/detect bin/compile bin/release scripts/compile.sh; do
-  [ -f "$compile_file" ] || problem "$compile_file" "is missing"
+  [[ -f "$compile_file" ]] || problem "$compile_file" "is missing"
 done
 for compile_file in bin/detect bin/compile bin/release scripts/compile.sh; do
-  [ -x "$compile_file" ] || problem "$compile_file" "must be executable"
+  [[ -x "$compile_file" ]] || problem "$compile_file" "must be executable"
 done
 # D3: this repository's own main is the buildpack.
-if [ "$(cat .buildpacks 2> /dev/null)" != "https://github.com/incubateur-territoires/vaultwarden-scalingo.git#main" ]; then
+if [[ "$(cat .buildpacks 2> /dev/null)" != "https://github.com/incubateur-territoires/vaultwarden-scalingo.git#main" ]]; then
   problem .buildpacks "must be the single line https://github.com/incubateur-territoires/vaultwarden-scalingo.git#main"
 fi

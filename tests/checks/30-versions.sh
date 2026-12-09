@@ -31,14 +31,14 @@ EOF
   for key in $VERSIONS_KEYS; do
     value="$(read_kv "$file" "$key" 2> /dev/null)"
     rc=$?
-    if [ "$rc" -eq 1 ]; then
+    if [[ "$rc" -eq 1 ]]; then
       problem "$file" "missing key: $key"
       continue
-    elif [ "$rc" -ne 0 ]; then
+    elif [[ "$rc" -ne 0 ]]; then
       problem "$file" "$key is defined more than once (or the file is unreadable)"
       continue
     fi
-    if [ "$value" = "latest" ]; then
+    if [[ "$value" = "latest" ]]; then
       problem "$file" "$key must not be latest"
       continue
     fi
@@ -53,7 +53,7 @@ EOF
         [[ $value =~ $sha_re ]] || problem "$file" "$key must be 64 lowercase hex characters (got: $value)"
         ;;
       RELEASE_ASSET_SHA256)
-        if [ -n "$value" ]; then
+        if [[ -n "$value" ]]; then
           [[ $value =~ $sha_re ]] || problem "$file" "$key must be 64 lowercase hex characters (got: $value)"
         fi
         ;;
@@ -61,7 +61,7 @@ EOF
         [[ $value =~ $repo_re ]] || problem "$file" "$key must look like owner/name (got: $value)"
         ;;
       RELEASE_TAG)
-        if [ -n "$value" ]; then
+        if [[ -n "$value" ]]; then
           [[ $value =~ $tag_re ]] || problem "$file" "$key is not a plain tag name (got: $value)"
           case "$value" in
             main | master | HEAD | stable) problem "$file" "$key must be a fixed tag, not $value" ;;
@@ -75,9 +75,9 @@ EOF
   local tag sha
   tag="$(read_kv "$file" RELEASE_TAG 2> /dev/null)"
   sha="$(read_kv "$file" RELEASE_ASSET_SHA256 2> /dev/null)"
-  if [ -n "$tag" ] && [ -z "$sha" ]; then
+  if [[ -n "$tag" ]] && [[ -z "$sha" ]]; then
     problem "$file" "RELEASE_TAG is set but RELEASE_ASSET_SHA256 is empty"
-  elif [ -z "$tag" ] && [ -n "$sha" ]; then
+  elif [[ -z "$tag" ]] && [[ -n "$sha" ]]; then
     problem "$file" "RELEASE_ASSET_SHA256 is set but RELEASE_TAG is empty"
   fi
 }
@@ -99,7 +99,7 @@ expect_problem "WEB_VAULT_VERSION is defined more than once" check_versions test
 expect_no_problem check_versions tests/fixtures/versions/ok-unpinned.env
 expect_no_problem check_versions tests/fixtures/versions/ok-pinned.env
 
-if [ -f VERSIONS ]; then
+if [[ -f VERSIONS ]]; then
   check_versions VERSIONS
 else
   problem VERSIONS "file is missing"

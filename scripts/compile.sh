@@ -32,10 +32,10 @@ repository="$(read_kv "$versions" RELEASE_REPOSITORY)" || fail "Cannot read RELE
 tag="$(read_kv "$versions" RELEASE_TAG)" || fail "Cannot read RELEASE_TAG from VERSIONS."
 pin="$(read_kv "$versions" RELEASE_ASSET_SHA256)" || fail "Cannot read RELEASE_ASSET_SHA256 from VERSIONS."
 
-if [ -z "$tag" ]; then
+if [[ -z "$tag" ]]; then
   fail "VERSIONS pins no release yet (RELEASE_TAG is empty). Publish a release of this repository, then merge the pull request that pins it."
 fi
-if [ -z "$pin" ]; then
+if [[ -z "$pin" ]]; then
   fail "VERSIONS sets RELEASE_TAG but RELEASE_ASSET_SHA256 is empty. Refusing to install a release that is not verified."
 fi
 
@@ -52,7 +52,7 @@ asset="$work/$ASSET_NAME"
 # One asset per pin in the cache: drop what an earlier pin left.
 find "$cache" -maxdepth 1 -type f -name '*.tar.gz' ! -name "$pin.tar.gz" -delete
 
-if [ -f "$cached" ] && [ "$(sha256_of "$cached")" = "$pin" ]; then
+if [[ -f "$cached" ]] && [[ "$(sha256_of "$cached")" = "$pin" ]]; then
   echo "-----> Using the cached release asset"
   cp "$cached" "$asset"
 else
@@ -71,7 +71,7 @@ else
 fi
 
 actual="$(sha256_of "$asset")"
-if [ "$actual" != "$pin" ]; then
+if [[ "$actual" != "$pin" ]]; then
   fail "Checksum mismatch for $ASSET_NAME: expected $pin, got $actual. Refusing to install."
 fi
 cp "$asset" "$cached"
@@ -86,7 +86,7 @@ tar -xzf "$asset" -C "$BUILD_DIR" ||
 # S3 keys) present in the build environment.
 status=0
 said="$(env -i PATH="$PATH" "$BUILD_DIR/vaultwarden/vaultwarden" --version 2>&1)" || status=$?
-if [ "$status" -ne 0 ]; then
+if [[ "$status" -ne 0 ]]; then
   echo "       vaultwarden --version exited with status $status:" >&2
   printf '%s\n' "$said" | sed 's/^/       /' >&2
   fail "The Vaultwarden binary does not run on stack ${STACK:-unknown}. Supported stacks: scalingo-24, scalingo-26."

@@ -24,7 +24,7 @@ check_workflow() {
     puts "permissions must be declared (top-level permissions:)" unless doc.key?("permissions")
   ' "$file" 2>&1)"
   while IFS= read -r line; do
-    [ -n "$line" ] && problem "$file" "$line"
+    [[ -n "$line" ]] && problem "$file" "$line"
   done <<EOF
 $report
 EOF
@@ -54,7 +54,7 @@ check_curl_proto() {
     end
   ' "$file" 2>&1)"
   while IFS= read -r line; do
-    [ -n "$line" ] && problem "$file" "$line"
+    [[ -n "$line" ]] && problem "$file" "$line"
   done <<EOF
 $report
 EOF
@@ -76,9 +76,9 @@ expect_no_problem check_curl_proto tests/fixtures/workflows/curl-oneline-proto.y
 expect_no_problem check_curl_proto tests/fixtures/workflows/curl-forms-proto.yml
 optional_tool_selftest actionlint
 
-if [ -d .github/workflows ]; then
+if [[ -d .github/workflows ]]; then
   for workflow in .github/workflows/*.yml .github/workflows/*.yaml; do
-    [ -f "$workflow" ] || continue
+    [[ -f "$workflow" ]] || continue
     check_workflow "$workflow"
     check_curl_proto "$workflow"
   done
@@ -91,6 +91,6 @@ fi
 
 # The scripts the workflows run follow the same curl rule.
 for script in scripts/*.sh scripts/lib/*.sh; do
-  [ -f "$script" ] || continue
+  [[ -f "$script" ]] || continue
   check_curl_proto "$script"
 done

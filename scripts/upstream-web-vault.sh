@@ -40,7 +40,7 @@ fail() {
 }
 
 readable() {
-  if [ ! -f "$1" ] || [ ! -r "$1" ]; then
+  if [[ ! -f "$1" ]] || [[ ! -r "$1" ]]; then
     fail "cannot read $1"
   fi
 }
@@ -50,9 +50,9 @@ vault_version_of() {
   readable "$file"
   # Top-level key only: a comment or an indented line is not the setting.
   lines="$(grep -E '^vault_version:' "$file" || true)"
-  [ -n "$lines" ] || fail "no vault_version in $file"
+  [[ -n "$lines" ]] || fail "no vault_version in $file"
   count="$(printf '%s\n' "$lines" | wc -l | tr -d ' ')"
-  [ "$count" -eq 1 ] || fail "vault_version is set more than once in $file"
+  [[ "$count" -eq 1 ]] || fail "vault_version is set more than once in $file"
   value="${lines#vault_version:}"
   value="${value%%#*}" # a trailing comment
   value="$(printf '%s' "$value" | tr -d ' \t"'"'")"
@@ -67,9 +67,9 @@ sha256_from_sums() {
   found="$(NAME="$name" awk '
     { n = $0; sub(/^[^ ]+ [ *]/, "", n) }
     n == ENVIRON["NAME"] { print $1 }' "$file")"
-  [ -n "$found" ] || fail "no checksum for $name in $file"
+  [[ -n "$found" ]] || fail "no checksum for $name in $file"
   count="$(printf '%s\n' "$found" | wc -l | tr -d ' ')"
-  [ "$count" -eq 1 ] || fail "$name is listed more than once in $file"
+  [[ "$count" -eq 1 ]] || fail "$name is listed more than once in $file"
   sum="$found"
   [[ $sum =~ ^[0-9a-f]{64}$ ]] || fail "the checksum listed for $name is not a sha256 (64 lowercase hex characters)"
   printf '%s\n' "$sum"
@@ -119,7 +119,7 @@ verify_signature() {
   command -v gpg > /dev/null 2>&1 || fail "gpg is not installed: cannot verify the signature of $tarball"
   command -v gpgv > /dev/null 2>&1 || fail "gpgv is not installed: cannot verify the signature of $tarball"
   readable "$tarball"
-  [ -f "$sig" ] && [ -r "$sig" ] || fail "no signature: cannot read $sig, so the web vault $tarball is not verified. Not updating."
+  [[ -f "$sig" ]] && [[ -r "$sig" ]] || fail "no signature: cannot read $sig, so the web vault $tarball is not verified. Not updating."
   readable "$key"
   dir="$(mktemp -d)"
   # A home of its own, so that nothing of the machine's keyring is trusted or touched.
@@ -129,7 +129,7 @@ verify_signature() {
   keys="$(gpg --batch --no-autostart --show-keys --with-colons "$key" 2> /dev/null || true)"
   primaries="$(printf '%s\n' "$keys" | grep -c '^pub:' || true)"
   fpr="$(printf '%s\n' "$keys" | awk -F: '/^pub:/ { p = 1; next } /^sub:/ { p = 0 } p && /^fpr:/ { print $10; exit }')"
-  if [ "$primaries" -ne 1 ] || [ "$fpr" != "$want" ]; then
+  if [[ "$primaries" -ne 1 ]] || [[ "$fpr" != "$want" ]]; then
     rm -rf "$dir"
     fail "$key is not the pinned key: it must hold one key with fingerprint $want (found ${fpr:-none}, $primaries key(s))"
   fi
@@ -146,28 +146,28 @@ verify_signature() {
   if printf '%s\n' "$status" | grep -qE '^\[GNUPG:\] (BADSIG|EXPSIG|EXPKEYSIG|REVKEYSIG|ERRSIG|NO_PUBKEY)'; then
     fail "the signature $sig is not a good signature of $tarball by the pinned key $want ($(printf '%s\n' "$status" | grep -E '^\[GNUPG:\] (BADSIG|EXPSIG|EXPKEYSIG|REVKEYSIG|ERRSIG|NO_PUBKEY)' | head -n 1 | cut -d ' ' -f 2)). Not updating."
   fi
-  if ! printf '%s\n' "$status" | grep -qE '^\[GNUPG:\] GOODSIG ' || [ -z "$line" ]; then
+  if ! printf '%s\n' "$status" | grep -qE '^\[GNUPG:\] GOODSIG ' || [[ -z "$line" ]]; then
     fail "no good signature of $tarball by the pinned key $want in $sig. Not updating."
   fi
-  [ "${line##* }" = "$want" ] || fail "the signature $sig is by the key ${line##* }, not the pinned key $want. Not updating."
+  [[ "${line##* }" = "$want" ]] || fail "the signature $sig is by the key ${line##* }, not the pinned key $want. Not updating."
 }
 
 main() {
   case "${1:-}" in
     vault-version)
-      [ "$#" -eq 2 ] || fail "usage: upstream-web-vault.sh vault-version DockerSettings.yaml"
+      [[ "$#" -eq 2 ]] || fail "usage: upstream-web-vault.sh vault-version DockerSettings.yaml"
       vault_version_of "$2"
       ;;
     sha256-of)
-      [ "$#" -eq 3 ] || fail "usage: upstream-web-vault.sh sha256-of sha256sums.txt NAME"
+      [[ "$#" -eq 3 ]] || fail "usage: upstream-web-vault.sh sha256-of sha256sums.txt NAME"
       sha256_from_sums "$2" "$3"
       ;;
     tree-of)
-      [ "$#" -eq 2 ] || fail "usage: upstream-web-vault.sh tree-of ARCHIVE.tar.gz"
+      [[ "$#" -eq 2 ]] || fail "usage: upstream-web-vault.sh tree-of ARCHIVE.tar.gz"
       archive_tree_id "$2"
       ;;
     verify-signature)
-      [ "$#" -eq 3 ] || [ "$#" -eq 5 ] || fail "usage: upstream-web-vault.sh verify-signature TARBALL TARBALL.asc [KEY.asc FINGERPRINT]"
+      [[ "$#" -eq 3 ]] || [[ "$#" -eq 5 ]] || fail "usage: upstream-web-vault.sh verify-signature TARBALL TARBALL.asc [KEY.asc FINGERPRINT]"
       verify_signature "${@:2}"
       ;;
     *) fail "usage: upstream-web-vault.sh vault-version|sha256-of|tree-of|verify-signature ARGS..." ;;

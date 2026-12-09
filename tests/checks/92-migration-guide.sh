@@ -250,19 +250,19 @@ guide_table_rule() {
   nl="
 "
   while IFS= read -r line; do
-    [ -n "$line" ] || continue
+    [[ -n "$line" ]] || continue
     heading="${line%%@@*}"
     text="${line#*@@}"
-    if [ "$heading" != "$last" ]; then
+    if [[ "$heading" != "$last" ]]; then
       section="$(guide_section "$file" "$heading")"
       last="$heading"
-      if [ "$kind" = "row" ]; then
+      if [[ "$kind" = "row" ]]; then
         cells="$(printf '%s\n' "$section" | awk -F'|' '
           /^\|/ { c = $2; gsub(/^ +| +$/, "", c); print c }
         ')"
       fi
     fi
-    if [ "$kind" = "row" ]; then
+    if [[ "$kind" = "row" ]]; then
       case "$nl$cells$nl" in
         *"$nl$text$nl"*) ;;
         *) problem "$file" "$heading needs a table row starting with '$text'" ;;
@@ -284,7 +284,7 @@ guide_message_rule() {
   local message line
   message="$(guide_section "$1" "$GUIDE_ASK" | grep '^>')"
   while IFS= read -r line; do
-    [ -n "$line" ] || continue
+    [[ -n "$line" ]] || continue
     case "$message" in
       *"$line"*) ;;
       *) problem "$1" "the quoted message in $GUIDE_ASK must contain: $line" ;;
@@ -299,11 +299,11 @@ check_guide() {
   local file="$1" heading present="" found="" nl line target numbers config_line
   nl="
 "
-  if [ ! -f "$file" ]; then
+  if [[ ! -f "$file" ]]; then
     problem "$file" "file is missing"
     return
   fi
-  if [ "$(head -n 1 "$file")" != "$GUIDE_TITLE" ]; then
+  if [[ "$(head -n 1 "$file")" != "$GUIDE_TITLE" ]]; then
     problem "$file" "first line must be '$GUIDE_TITLE'"
   fi
 
@@ -325,7 +325,7 @@ EOF
   done <<EOF
 $(grep -E '^#{1,3} ' "$file")
 EOF
-  if [ "$found" != "$present" ]; then
+  if [[ "$found" != "$present" ]]; then
     problem "$file" "headings out of order: expected ${present//$nl/, }"
   fi
 
@@ -335,7 +335,7 @@ EOF
 
   # The rehearsal checklist: seven items, numbered 1 to 7.
   numbers="$(guide_section "$file" "### Rehearsal checks" | sed -n 's/^\([0-9][0-9]*\)\. .*/\1/p' | tr '\n' ' ')"
-  if [ "$numbers" != "1 2 3 4 5 6 7 " ]; then
+  if [[ "$numbers" != "1 2 3 4 5 6 7 " ]]; then
     problem "$file" "### Rehearsal checks must have 7 numbered items, from 1 to 7"
   fi
 
@@ -349,7 +349,7 @@ EOF
   # guide may give it only after pointing AWS_CONFIG_FILE at a file of its own. Both lines
   # may be indented (inside a list).
   config_line="$(grep -n '^[[:space:]]*aws configure set' "$file" | head -n 1 | cut -d: -f1)"
-  if [ -n "$config_line" ]; then
+  if [[ -n "$config_line" ]]; then
     if ! head -n "$config_line" "$file" | grep -q '^[[:space:]]*export AWS_CONFIG_FILE='; then
       problem "$file" "aws configure set needs 'export AWS_CONFIG_FILE=' before it: it would write to ~/.aws/config"
     fi
@@ -373,7 +373,7 @@ EOF
       http://* | https://* | mailto:* | "#"*) continue ;;
     esac
     target="${target%%#*}"
-    if [ ! -e "$(dirname "$file")/$target" ]; then
+    if [[ ! -e "$(dirname "$file")/$target" ]]; then
       problem "$file" "relative link does not resolve: $target"
     fi
   done <<EOF
@@ -394,13 +394,13 @@ make_mutant_tree() {
   local entry
   MUT_ROOT="$(mktemp -d)"
   for entry in ./*; do
-    if [ -e "$entry" ] && [ "$entry" != ./docs ]; then
+    if [[ -e "$entry" ]] && [[ "$entry" != ./docs ]]; then
       ln -s "$PWD/${entry#./}" "$MUT_ROOT/${entry#./}"
     fi
   done
   mkdir "$MUT_ROOT/docs"
   for entry in docs/*; do
-    if [ -e "$entry" ]; then
+    if [[ -e "$entry" ]]; then
       ln -s "$PWD/$entry" "$MUT_ROOT/$entry"
     fi
   done
@@ -431,7 +431,7 @@ guide_entry() {
 guide_mutant_each() {
   local kind="$1" table="$2" scope="$3" line text
   while IFS= read -r line; do
-    [ -n "$line" ] || continue
+    [[ -n "$line" ]] || continue
     text="${line#*@@}"
     awk -v n="$text" -v scope="$scope" '
       scope == "" || (scope == "quoted" && /^>/) || (scope == "row" && /^\|/) {
@@ -444,7 +444,7 @@ guide_mutant_each() {
       }
       { print }
     ' "$GUIDE" > "$MUT_GUIDE"
-    if [ "$kind" = "row" ]; then
+    if [[ "$kind" = "row" ]]; then
       expect_problem "needs a table row starting with '$text'" guide_entry "$kind" "$line" "$MUT_GUIDE"
     else
       expect_problem "must contain: $text" guide_entry "$kind" "$line" "$MUT_GUIDE"
@@ -454,7 +454,7 @@ $table
 EOF
 }
 
-if [ -f "$GUIDE" ]; then
+if [[ -f "$GUIDE" ]]; then
   make_mutant_tree
   # The tree itself: an unmodified copy reports nothing. Without this, every
   # mutant below could pass on a broken link of the copy, whatever its edit.
@@ -533,7 +533,7 @@ a\
   guide_mutant_each message "$GUIDE_MESSAGE_NEEDLES" "quoted"
   guide_mutant_each row "$GUIDE_ROWS" "row"
 
-  if [ -n "$MUT_ROOT" ]; then
+  if [[ -n "$MUT_ROOT" ]]; then
     rm -rf "$MUT_ROOT"
   fi
 fi

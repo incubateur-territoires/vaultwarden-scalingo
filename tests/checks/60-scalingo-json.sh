@@ -39,7 +39,7 @@ scalingo_jq_rules() {
   shift 2
   out="$(jq -r "$@" "$program" "$file" 2>&1)"
   while IFS= read -r line; do
-    [ -n "$line" ] && problem scalingo.json "$line"
+    [[ -n "$line" ]] && problem scalingo.json "$line"
   done <<EOF
 $out
 EOF
@@ -49,7 +49,7 @@ EOF
 check_scalingo_json() {
   local file="$1" words operators
 
-  if [ ! -f "$file" ]; then
+  if [[ ! -f "$file" ]]; then
     problem scalingo.json "file not found"
     return
   fi
@@ -83,7 +83,7 @@ check_scalingo_json() {
   ' --argjson words "$words"
 
   if ! jq -e '(.env | type) == "object"' "$file" > /dev/null 2>&1; then
-    if [ "$(jq 'has("env")' "$file")" = true ]; then
+    if [[ "$(jq 'has("env")' "$file")" = true ]]; then
       problem scalingo.json "env must be an object"
     fi
     return
