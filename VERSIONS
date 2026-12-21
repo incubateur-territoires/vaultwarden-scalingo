@@ -1,8 +1,8 @@
 # Upstream versions the release workflow builds. Bumped by the update workflow.
-VAULTWARDEN_VERSION=1.37.5
-VAULTWARDEN_SOURCE_SHA256=6be37dcc95b91a058ecbe614f1a7acff68ca8d23dc2c016cec18517c7173e4cc
-WEB_VAULT_VERSION=v2026.10.1
-WEB_VAULT_SHA256=354de9056c871e48db84975985e7d57c111ac6537bd4e4720488019e8638060f
+VAULTWARDEN_VERSION=1.38.0
+VAULTWARDEN_SOURCE_SHA256=0a619473e7b66bad9e8c6005a55591a2cd99de21b88fe586b60dd473e46b8c92
+WEB_VAULT_VERSION=v2026.11.5
+WEB_VAULT_SHA256=fe02e89015cc97632db06f9f785c189dc421f021f4cbfc9749ef0162ca52c99d
 # Release of this repository that the Scalingo build installs. Pinned after the human publishes it.
 RELEASE_REPOSITORY=incubateur-territoires/vaultwarden-scalingo
 RELEASE_TAG=v0.1.0
